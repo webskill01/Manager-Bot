@@ -49,7 +49,7 @@
     "./qr-8.jpg"
   ],
   "renewal": {
-    "fullAmount": 149,
+    "fullAmount": 90,
     "referralAmount": 45,
     "billingCycleDays": 30,
     "referrals": false
@@ -202,16 +202,20 @@
     ],
     "appReminder": {
       "due": [
-        "Sat Sri Akal {name} paaji 🙏🏻\nAaj tohada ik mahina pura hogya hai, app te renew krke dss deyo ji\nGroups lyi payment sirf app te 🙏🏻",
-        "{name} paaji Sat Sri Akal 🙏🏻\nAaj app te groups da plan pura hogya\nApp te renew krke dss deyo ji 🙏🏻",
-        "Sat Sri Akal {name} ji 🙏🏻\nTohada mahina aaj ({date}) pura hogya hai\nApp te hi renew krna ji, tan groups chalde rehnge 🙏🏻",
-        "{name} paaji 🙏🏻\nAaj last din aa app plan da, app te renew krke dss deyo ji\nPayment app te hi krni, groups ohde naal hi chalde ne 🙏🏻"
+        "Sat Sri Akal {name} paaji 🙏🏻\nAaj tohada ik mahina pura hogya hai, app te renew krke dss deyo ji, tan groups chalde rehnge\nRenew iss link ton ho jauga:\nhttps://easecab.com/membership",
+        "{name} paaji Sat Sri Akal 🙏🏻\nAaj app te groups da plan pura hogya\nIthe renew kr lo ji 👇\neasecab.com/membership",
+        "Sat Sri Akal {name} ji 🙏🏻\nTohada mahina aaj ({date}) pura hogya hai\nApp te hi renew krna ji, tan groups chalde rehnge\nhttps://easecab.com/membership",
+        "{name} paaji 🙏🏻\nAaj last din aa app plan da\nPayment iss page te krdo ji, groups ohde naal hi chalde ne\neasecab.com/membership",
+        "Sat Sri Akal {name} veerji 🙏🏻\nAaj ({date}) tohada app plan pura ho reha ji\nGroups chalde rakhne lyi ehh link kholo:\nhttps://easecab.com/membership",
+        "{name} paaji Sat Sri Akal 🙏🏻\nGroups da mahina aaj pura hogya ji\nApp jaan iss link te renew krke dss deyo 🙏🏻\neasecab.com/membership"
       ],
       "after": [
-        "Sat Sri Akal {name} paaji 🙏🏻\nKal tohada app plan pura hogya si ji\nAj app te renew kr deyo, nhi ta kal ton groups band ho jaane 🙏🏻",
-        "{name} paaji Sat Sri Akal 🙏🏻\nTohada app plan {date} nu pura hogya si\nGroups chalde rakhne ne ta aj hi app te renew krdo ji 🙏🏻",
-        "Sat Sri Akal {name} ji 🙏🏻\nApp te tohada renew hje baki aa ji\nAj renew krdo, kal groups cho naam hat jana 🙏🏻",
-        "{name} paaji 🙏🏻\nKal app plan khatam hogya si, aj aakhri mauka aa ji\nApp te renew krke groups chalde rakho 🙏🏻"
+        "Sat Sri Akal {name} paaji 🙏🏻\nKal tohada app plan pura hogya si ji\nAj renew kr deyo, nhi ta kal ton groups band ho jaane\nhttps://easecab.com/membership",
+        "{name} paaji Sat Sri Akal 🙏🏻\nTohada app plan {date} nu pura hogya si\nGroups chalde rakhne ne ta aj hi renew krdo ji 👇\neasecab.com/membership",
+        "Sat Sri Akal {name} ji 🙏🏻\nApp te tohada renew hje baki aa ji\nAj renew krdo, kal groups cho naam hat jana\nRenew link:\nhttps://easecab.com/membership",
+        "{name} paaji 🙏🏻\nKal app plan khatam hogya si, aj aakhri mauka aa ji\nIthe renew krke groups chalde rakho\neasecab.com/membership",
+        "Sat Sri Akal {name} veerji 🙏🏻\nApp da renew {date} da baki reh gya ji\nAj iss link ton kr lo, kal groups cho naam hat jana 🙏🏻\nhttps://easecab.com/membership",
+        "{name} paaji Sat Sri Akal 🙏🏻\nTohada app plan kal khatam hogya si\nGroups band hon ton pehla ithe renew kr deyo ji\neasecab.com/membership"
       ]
     }
   },
