@@ -137,18 +137,33 @@ export async function createSheetClient(serviceAccountPath, spreadsheetId, log =
     return rows.map((row, i) => rowToMember(row, i + 2));
   }
 
+  // New rows are written to an explicit range after the last used row, never via
+  // values.append. append re-detects "the table" on each call; on bot-nitin's sheet it
+  // decided the table started at column S (17-10-2026) and put 145 rows 18 columns to
+  // the right, where getAll (A:S) never saw them. Last row is read over A:AZ so stray
+  // cells past S are never overwritten. Serialised so two adds can't pick the same row.
+  // ponytail: one read + one meta call per add; adds are a few a day.
+  let tail = Promise.resolve();
+  function writeAtEnd(values) {
+    const run = async () => {
+      const used = await withRetry('tail', () => sheets.spreadsheets.values.get({ spreadsheetId, range: `${SHEET_NAME}!A:AZ` }));
+      const start = (used.data.values?.length || 1) + 1;
+      const end = start + values.length - 1;
+      const meta = await withRetry('meta', () => sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties' }));
+      const p = meta.data.sheets?.find(sh => sh.properties?.title === SHEET_NAME)?.properties;
+      const more = p ? end - p.gridProperties.rowCount : 0;
+      if (more > 0) await withRetry('grow', () => sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ appendDimension: { sheetId: p.sheetId, dimension: 'ROWS', length: more } }] } }));
+      await withRetry('append', () => sheets.spreadsheets.values.update({
+        spreadsheetId, range: `${SHEET_NAME}!A${start}:S${end}`, valueInputOption: 'RAW', requestBody: { values },
+      }));
+    };
+    const done = tail.then(run, run);
+    tail = done.catch(() => {});
+    return done;
+  }
+
   async function appendRow(member) {
-    await withRetry('append', () => sheets.spreadsheets.values.append({
-      spreadsheetId,
-      range: `${SHEET_NAME}!${COL_RANGE}`,
-      valueInputOption: 'RAW',
-      // INSERT_ROWS (not the API default OVERWRITE): always insert a brand-new row.
-      // With OVERWRITE the API re-detects the "table" on every call and, when that
-      // detection picks the wrong last row — or when two appends race — the new row
-      // lands on top of the previous one, silently deleting the member just added.
-      insertDataOption: 'INSERT_ROWS',
-      requestBody: { values: [memberToRow(member)] },
-    }));
+    await writeAtEnd([memberToRow(member)]);
   }
 
   async function updateRow(rowIndex, member) {
@@ -170,13 +185,7 @@ export async function createSheetClient(serviceAccountPath, spreadsheetId, log =
 
   async function batchAppend(members) {
     if (members.length === 0) return;
-    await sheets.spreadsheets.values.append({
-      spreadsheetId,
-      range: `${SHEET_NAME}!${COL_RANGE}`,
-      valueInputOption: 'RAW',
-      insertDataOption: 'INSERT_ROWS',
-      requestBody: { values: members.map(memberToRow) },
-    });
+    await writeAtEnd(members.map(memberToRow));
   }
 
   // Update many rows in ONE API call. Sheets allows 60 write requests per minute per

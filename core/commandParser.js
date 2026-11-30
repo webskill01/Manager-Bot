@@ -670,9 +670,12 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
             `Want the seat back:  kick ${normPhone(mergePhoneFromStart(args)[0] || '') || '[phone]'}\n` +
             `See everything:      log`;
 
-        case 'renewed':
-          if (appH) return `❌ Renewals come from the app now — nothing to mark by hand.\nCheck someone: platform ${normPhone(mergePhoneFromStart(args)[0] || '') || '[phone]'}`;
+        case 'renewed': {
+          // App members renew on the app; group-track members are marked by hand as before.
+          const rm = store.findByPhone(normPhone(mergePhoneFromStart(args)[0] || ''));
+          if (appH && (config.groupTrack === false || rm?.appPaidUntil)) return `❌ Renewals come from the app now — nothing to mark by hand.\nCheck someone: platform ${normPhone(mergePhoneFromStart(args)[0] || '') || '[phone]'}`;
           return renewalH.handleRenewed(mergePhoneFromStart(args));
+        }
         case 'advance':    return renewalH.handleAdvance(mergePhoneFromStart(args));
         case 'due':        return renewalH.handleDue(args);
         case 'overdue': {

@@ -18,6 +18,7 @@ const config = () => ({
   botName: 'bot-abhi', profile: 'full', botDir: fs.mkdtempSync(path.join(os.tmpdir(), 'mb-app-')),
   joining: { fee: 90 }, renewal: { fullAmount: 90, referralAmount: 45 },
   app: { playStoreUrl: PLAY }, messages: { appPitch: ['PITCH ONE 🙏🏻', 'PITCH TWO 🙏🏻', 'PITCH THREE 🙏🏻'] },
+  groupTrack: false,
 });
 
 function memStore(rows = []) {
@@ -78,6 +79,26 @@ test('sendlinks: refused unless paid on the app; force overrides; payment activa
   assert.match(await h.handleSendLinks(['9000000001']), /chat\.whatsapp\.com/);
   assert.strictEqual(store.rows[0].status, 'ACTIVE');
   assert.strictEqual(store.rows[0].billingDate, ddmm(30));
+  assert.strictEqual(store.rows[0].appPaidUntil, ddmm(30));
+});
+
+test('group-track bot with app sync (nitin): unpaid add = ACTIVE + links; paid add = app track; sendlinks for anyone', async () => {
+  const cfg = { ...config(), botName: 'bot-nitin', groupTrack: undefined };
+  let store = memStore();
+  let h = createMemberHandlers(store, groupManager, cfg, log, fakeSync(null));
+  const reply = await h.handleAdd(['Gurmeet', '9855740040']);
+  assert.strictEqual(store.rows[0].status, 'ACTIVE');
+  assert.strictEqual(store.rows[0].paidLast, 90);
+  assert.ok(!store.rows[0].appPaidUntil);
+  assert.match(reply, /added to sheet/);
+  assert.match(reply, /chat\.whatsapp\.com/);
+  assert.match(await h.handleAdd(['Gurmeet', '9855740040']), /Use 'renewed'/);
+  assert.match(await h.handleSendLinks(['9000000002']), /chat\.whatsapp\.com/);
+
+  store = memStore();
+  h = createMemberHandlers(store, groupManager, cfg, log,
+    fakeSync({ phone: '9000000001', status: 'active', paidCount: 1, lastPaidAt: new Date().toISOString(), expiresAt: iso(30), lastAmount: 149 }));
+  assert.match(await h.handleAdd(['Ravi', '9000000001']), /already paid on the app/);
   assert.strictEqual(store.rows[0].appPaidUntil, ddmm(30));
 });
 

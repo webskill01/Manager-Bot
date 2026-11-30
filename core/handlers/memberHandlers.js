@@ -14,8 +14,11 @@ export function appPitch(config, phone) {
 }
 
 export function createMemberHandlers(store, groupManager, config, log, appSync = null) {
-  // App era: new adds wait as PENDING_APP until the app says they paid. Trackers keep their funnel.
-  const appMode = !!appSync && !isTracker(config);
+  // appCheck: ask the app whether a number already paid (then it joins on the app track).
+  // appMode: app-only bot (groupTrack:false, e.g. abhi) — unpaid adds wait as PENDING_APP.
+  // Otherwise unpaid adds are group-track members: ACTIVE, QR fee, the 12 links (old flow).
+  const appCheck = !!appSync && !isTracker(config);
+  const appMode = appCheck && config.groupTrack === false;
   const pitchReply = (phone) => {
     const text = appPitch(config, phone);
     return `📲 Tap to send:\n${waMeLink(phone, text)}\n\nOr copy:\n${text}`;
@@ -91,7 +94,7 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
 
     const existing = store.findByPhone(phone);
     if (existing && existing.status === 'ACTIVE') {
-      return appMode
+      return appMode || existing.appPaidUntil
         ? `⚠️ ${existing.name} (${phone}) already ACTIVE. Renewals come from the app — check: platform ${phone}`
         : `⚠️ ${existing.name} (${phone}) already ACTIVE. Use 'renewed' to update billing.`;
     }
@@ -134,7 +137,7 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
       // app plan's end, links in the reply. App unreachable → falls back to PENDING_APP, and
       // the next poll activates them anyway.
       let paid = null;
-      if (appMode) {
+      if (appCheck) {
         try { const row = await appSync.lookup(phone); if (liveOnApp(row)) paid = row; }
         catch (err) { log.warn(`⚠️  add: app check failed for ${phone} — ${err.message}; adding as pending`); }
       }
@@ -679,6 +682,7 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
     try { row = await appSync.lookup(phone); }
     catch (err) { return `❌ Could not reach the app: ${err.message}\nSend anyway: sendlinks ${phone} force`; }
     if (!liveOnApp(row)) {
+      if (!appMode) return linksReply(phone);   // group-track bot: links for anyone, as before
       return `🚫 ${phone} has not paid on the app${row?.expiresAt ? ` (plan ended ${friendlyDate(appDate(row.expiresAt))})` : ''}.\n\n` +
         `${pitchReply(phone)}\n\nSend anyway: sendlinks ${phone} force`;
     }
