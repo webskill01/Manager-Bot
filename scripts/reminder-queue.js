@@ -35,7 +35,9 @@ export function planQueue(rows, inGroups, { from, per = 10, today }) {
     if (!inGroups.has(m.phone) || m.appPaidUntil) continue;
     if (m.status === 'ACTIVE') {
       const ahead = (daysFromToday(m.billingDate, today) ?? -1) > 0;
-      if (ahead && (within(m.lastRenewed, today, 60) || within(m.joinDate, today, 30))) continue;
+      // Rows this queue added itself (ADDED_BY "queue …") never paid — their join date is just the day they were queued.
+      const queued = /^queue\b/.test(m.addedBy || '');
+      if (ahead && !queued && (within(m.lastRenewed, today, 60) || within(m.joinDate, today, 30))) continue;
       tiers[0].push(m);
     } else if (m.status === 'REMOVED') tiers[1].push(m);
     else if (m.status === 'SKIPPED') tiers[2].push(m);

@@ -99,7 +99,7 @@
     "startHour": 9,
     "softStartHour": 9,
     "endHour": 21,
-    "perHour": 3,
+    "perHour": 0.5,
     "gapFloorMs": 300000,
     "firstDelayMaxMs": 900000
   },
