@@ -14,6 +14,8 @@ scripts/*
 !scripts/make-qr-variants.js
 # Fresh-start reset (backs up + clears per-bot reminder state). Runs on the VPS.
 !scripts/fresh-start.js
+# Forwarder config importer (no data inside; it reads configs passed on the command line).
+!scripts/import-forwarder.js
 
 # Raw member data exports (contain real phone numbers — keep local only)
 *.xlsx
@@ -102,3 +104,5 @@ panel/web/node_modules/
 bots/*/app-move.json
 bots/*/fresh-start.json
 bots/*/fresh-backup-*/
+# Forwarder routing: group ids (public repo)
+bots/*/forwarder.json

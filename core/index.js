@@ -60,6 +60,7 @@ import { isTracker, detectPublicHost } from './globalConfig.js';
 import { usesCloudApi } from './cloudApiSender.js';
 import { createTelegramListener } from './telegramTransport.js';
 import { markLinkedAt, getLinkedAt, inWarmup } from './warmup.js';
+import { createForwarder } from './forwarder/index.js';
 
 const BOT_START_TIME = Date.now();
 
@@ -126,6 +127,9 @@ export async function startBot(config, log, authDir) {
   // (sheet writes, group ops, member DMs) run strictly one at a time whichever transport
   // they arrive on; quick lookups skip it entirely and answer while one is still running.
   const commandQueue = createCommandQueue(log);
+  // Ride forwarding on this same session (bots/<bot>/forwarder.json; off when absent). Own
+  // pacing on the live socket, outside commandQueue; its own error guard.
+  const forwarder = createForwarder({ botDir: config.botDir, log, getSock, warmingUp });
   const reminderSender = createReminderSender(config, log);
   // notifyTelegram is a hoisted function declaration, so passing it here — above its
   // definition — is fine, and it is what turns these engines' failures from a pm2 line
@@ -586,6 +590,7 @@ export async function startBot(config, log, authDir) {
               // WhatsApp; in auto mode (bot-nitin) it does, under its own pacing — resume()
               // only ever re-arms a timer, it never replays a missed send.
               dripEngine?.resume();
+              forwarder.start();
             }, msLeft + 1000);
           } else {
             trialEngine.resume();
@@ -602,6 +607,7 @@ export async function startBot(config, log, authDir) {
               overdueEngine.resume(store, getSock, getBroadcastJids);
             }
             dripEngine?.resume();
+            forwarder.start();
             await resolveAdminJids();
           }
 
@@ -765,6 +771,7 @@ export async function startBot(config, log, authDir) {
       // though Telegram keeps the bookkeeping alive.
       telegram: telegram ? !!telegram.getMe() : undefined,
       members: store.getAll().length,
+      forwarding: forwarder.stats(),
       uptime: Date.now() - BOT_START_TIME,
     }));
     // Status contract consumed by the scan page (mirrors whatsapp-multibot /status).
@@ -973,6 +980,7 @@ export async function startBot(config, log, authDir) {
     isShuttingDown = true;
     if (reconnectTimer) clearTimeout(reconnectTimer);
     scheduler.stop();
+    forwarder.stop();
     if (telegram) telegram.stop();
     destroySocket('shutdown');
     log.info('✅ Shutdown complete');

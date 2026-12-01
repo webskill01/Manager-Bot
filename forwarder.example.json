@@ -1,0 +1,23 @@
+{
+  "_comment": "Copy to bots/<bot>/forwarder.json (gitignored) or generate it with scripts/import-forwarder.js. Hot-reloaded: no restart needed. FORWARDER_URL and FORWARDER_TOKEN go in bots/<bot>/.env. Fake ids only here — this repo is public.",
+  "enabled": false,
+  "mode": "pipelines",
+  "sources": "own",
+  "paused": false,
+  "disabledTargets": [],
+  "alwaysOn": [],
+  "_limits": "optional per-bot rate cap, default 200/h 2000/day; the importer sets oracle's 100/2400 for paths-mode bots",
+  "limits": { "hourly": 200, "daily": 2000 },
+  "brandingSuffixes": ["- 🚗 Forwarded Duty 🚗"],
+  "sourceGroupIds": ["100000000000000001@g.us"],
+  "pipelines": [
+    { "name": "delhi-ncr", "cityScope": ["Delhi", "Gurugram", "Noida"], "targetGroups": ["100000000000000002@g.us"] },
+    { "name": "all-mix", "cityScope": ["*"], "targetGroups": ["100000000000000003@g.us"] }
+  ],
+  "_paths_mode_instead": {
+    "mode": "paths",
+    "freeCommonGroupId": "100000000000000010@g.us",
+    "paidCommonGroupId": ["100000000000000011@g.us"],
+    "cityTargetGroups": { "Delhi": "100000000000000020@g.us", "Hamirpur (HP)": "100000000000000021@g.us" }
+  }
+}
