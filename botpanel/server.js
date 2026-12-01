@@ -136,8 +136,8 @@ export function createBotPanel({ password, token, bots, auditFile, staticDir, se
   return app;
 }
 
-// Run directly → read botpanel/.env and listen on 127.0.0.1.
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+// Run directly (or under pm2, whose argv[1] is its own wrapper) → read botpanel/.env and listen on 127.0.0.1.
+if (import.meta.url === pathToFileURL(path.resolve(process.env.pm_exec_path || process.argv[1] || '')).href) {
   const envFile = path.join(DIR, '.env');
   if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
   const e = process.env;
