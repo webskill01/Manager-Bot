@@ -4,7 +4,7 @@
 // PANEL_TOKEN, so it works whichever VPS a bot runs on. UI: panel/web (bots.html entry).
 //
 // botpanel/.env (gitignored — the repo is public):
-//   BOTPANEL_PASSWORD=<12+ chars>          the only login
+//   BOTPANEL_PASSWORD=<8+ chars>           the only login
 //   PANEL_TOKEN=<long random>              same value in every bot's .env
 //   BOTS=bot-nitin=http://127.0.0.1:3010,bot-abhi=http://127.0.0.1:3011,...
 //   BOTPANEL_PORT=8121                     optional
@@ -143,7 +143,7 @@ if (import.meta.url === pathToFileURL(path.resolve(process.env.pm_exec_path || p
   const e = process.env;
   const bots = pairs(e.BOTS);
   const errors = [];
-  if ((e.BOTPANEL_PASSWORD || '').length < 12) errors.push('BOTPANEL_PASSWORD (12+ chars)');
+  if ((e.BOTPANEL_PASSWORD || '').length < 8) errors.push('BOTPANEL_PASSWORD (8+ chars)');
   if ((e.PANEL_TOKEN || '').length < 32) errors.push('PANEL_TOKEN (32+ chars, same value in each bot .env)');
   if (!Object.keys(bots).length) errors.push('BOTS=bot-nitin=http://127.0.0.1:3010,...');
   if (errors.length) { console.error(`botpanel/.env is incomplete:\n  - ${errors.join('\n  - ')}`); process.exit(1); }
