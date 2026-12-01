@@ -17,6 +17,10 @@ export const APP_STATUS_PENDING = 'PENDING_APP';
 // Member right now = an active plan running on the app. Paid on the app, or given by hand
 // (paid the operator directly, paidCount 0): both are members, same reminders, same groups
 // (operator, 17-11-2026). Pre-launch beta plans still running count too.
+// `add … app`: paid the app price straight to us (REF_LOG "direct app"). Group-flow money,
+// though the member sits on the app track. `renewed` clears S, after which it is a group row.
+export const isDirectApp = (m) => !!m?.appPaidUntil && /\bdirect app\b/i.test(m?.refLog || '');
+
 export function liveOnApp(row, nowIso = new Date().toISOString()) {
   return !!row && row.status === 'active' && !!row.expiresAt && row.expiresAt > nowIso;
 }

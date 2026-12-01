@@ -84,6 +84,7 @@ Reminders go 5 days before, 2 days before and on the day. Unpaid → removed at 
 • delayall [days]  →  preview delaying EVERYONE overdue (billing dates unchanged)
 • delayall [days] confirm  →  apply it
 • approve / approveall  /  rejectall
+• rejectstrangers  →  list pending requests from non-members; "rejectstrangers go" rejects them
 • sendlinks [phone]  /  links [phone]
 • links  →  cached invite links (what the bot actually sends)
 • refreshlinks  →  re-fetch all invite links (~2 min — paced, run it once)

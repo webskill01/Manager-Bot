@@ -4,6 +4,7 @@ import path from 'path';
 import { daysFromToday, normalizePhone as normPhone, getReferralsInBillingPeriod, todayStr, friendlyDate, sleep, isTracker, pickVariant, resolveWhatsAppJid, lidFor } from './globalConfig.js';
 import { createMemberHandlers } from './handlers/memberHandlers.js';
 import { saveMemberContact, contactLabel } from './contacts.js';
+import { isDirectApp } from './appFlow.js';
 import { createRenewalHandlers } from './handlers/renewalHandlers.js';
 import { createLookupHandlers } from './handlers/lookupHandlers.js';
 import { createReportHandlers } from './handlers/reportHandlers.js';
@@ -24,7 +25,7 @@ const checksendAt = new Map();
 // the command actually reached the bot during reconnect churn. Instant lookups
 // (find/status/summary/stats/due/pending/refs/help/…) reply immediately and need no ack.
 const SLOW_COMMANDS = new Set([
-  'add', 'addsilent', 'addnew', 'approve', 'approveall', 'reject', 'rejectall',
+  'add', 'addsilent', 'addnew', 'approve', 'approveall', 'reject', 'rejectall', 'rejectstrangers',
   'kick', 'remove', 'rejoin', 'sendlinks', 'links', 'refreshlinks', 'groupcheck', 'remind', 'renewed', 'advance',
   'warnall', 'kickall', 'notinsheet', 'leftmembers', 'stillin', 'kickghosts', 'diag',
   'dmlist', 'dmlist2', 'dmlist3', 'delayall', 'cloudapi', 'drip', 'ledger', 'checknum', 'checksend',
@@ -84,7 +85,7 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
   const lookupH = createLookupHandlers(store, config, log);
   // bot-nitin: reports cover the GROUP flow only — app numbers are in the EaseCab admin panel.
   // Same rule as the ledger: a row with APP_PAID_UNTIL is app track.
-  const reportStore = appSync ? { ...store, getAll: () => store.getAll().filter(m => !m.appPaidUntil), getActive: () => store.getActive().filter(m => !m.appPaidUntil) } : store;
+  const reportStore = appSync ? { ...store, getAll: () => store.getAll().filter(m => !m.appPaidUntil || isDirectApp(m)), getActive: () => store.getActive().filter(m => !m.appPaidUntil || isDirectApp(m)) } : store;
   const reportH = createReportHandlers(reportStore, config, botStartTime, log, ledger);
   // App-only bot (abhi): its money reports stay the app's.
   const appMoney = appH && config.groupTrack === false;
@@ -121,6 +122,7 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
     ['approveall',  'Approve join requests in WhatsApp, then log them here: add [Name] [phone]'],
     ['reject',      'Reject join requests in the WhatsApp group directly.'],
     ['rejectall',   'Reject join requests in the WhatsApp group directly.'],
+    ['rejectstrangers', 'Reject join requests in the WhatsApp group directly.'],
     ['groupcheck',  'Open the group in WhatsApp and search the number. Sheet status: status [phone]'],
     ['notinsheet',  'Needs a live group roster. Compare by hand, or run this on the WhatsApp bot.'],
     ['leftmembers', 'Needs a live group roster. Compare by hand, or run this on the WhatsApp bot.'],
@@ -664,6 +666,7 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
           if (args.length > 0) return memberH.handleRejectPhone(mergePhoneFromStart(args));
           return memberH.handleRejectAll();
         case 'rejectall':  return memberH.handleRejectAll();
+        case 'rejectstrangers': return memberH.handleRejectStrangers(args);
         case 'links':      return memberH.handleLinks(mergePhoneFromStart(args));
         case 'refreshlinks': return memberH.handleRefreshLinks();
         case 'setlink':    return memberH.handleSetLink(args);

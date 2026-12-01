@@ -153,6 +153,7 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
         // App era: no money changes hands at the bot; the app sync fills paidLast on payment.
         paidLast: paid ? (paid.lastAmount ?? 0) : app ? (config.app?.price ?? 149) : appMode ? 0 : config.joining.fee,
         reference: referrerPhone || '',
+        ...(app && !paid ? { refLog: 'direct app' } : {}),
         refCreditDate,
         // Tracker bots start everyone at NEW — the head of the call funnel.
         ...(isTracker(config) ? { status: 'NEW' } : (paid || app) ? { appPaidUntil: until } : appMode ? { status: APP_STATUS_PENDING } : {}),
@@ -606,6 +607,34 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
     return reply;
   }
 
+  // Pending join requests from numbers that are not ACTIVE on this sheet. Dry run lists them;
+  // `rejectstrangers go` rejects them, one call per group. Members and hidden (LID) numbers stay.
+  async function handleRejectStrangers(args = []) {
+    await store.refresh?.();
+    const member = (ph) => store.findByPhone(ph)?.status === 'ACTIVE';
+    const list = (xs, f) => xs.map(f).join('\n');
+    if (String(args[0] || '').toLowerCase() === 'go') {
+      const { rejected, failed, totalRejected } = await groupManager.rejectAllPendingRequests((ph) => !ph || member(ph));
+      if (!totalRejected && !failed.length) return '✅ No non-member requests to reject.';
+      return `🧹 Rejected ${totalRejected} non-member request(s):\n${list(rejected, g => `   • ${g.groupName}: ${g.count}`)}` +
+        (failed.length ? `\n\n❌ Failed in ${failed.length} group(s):\n${list(failed, g => `   • ${g.groupName}: ${g.reason}`)}` : '');
+    }
+    const byGroup = await groupManager.getAllPendingRequests();
+    const strangers = new Set(), waiting = new Set();
+    let reqs = 0, hidden = 0;
+    for (const g of byGroup) for (const p of g.pending) {
+      const ph = groupManager.requestPhone(p);
+      if (!ph) hidden++;
+      else if (member(ph)) waiting.add(ph);
+      else { strangers.add(ph); reqs++; }
+    }
+    if (!strangers.size) return `✅ No non-member requests.${waiting.size ? ` ${waiting.size} member(s) waiting — approve.` : ''}${hidden ? ` ${hidden} hidden request(s) left alone.` : ''}`;
+    return `🧹 ${strangers.size} non-member number(s) — ${reqs} request(s) across ${byGroup.length} group(s)\n` +
+      `${[...strangers].join(', ')}\n\n` +
+      `Kept: ${waiting.size} member(s) waiting${waiting.size ? ` (${[...waiting].join(', ')})` : ''}, ${hidden} hidden request(s)\n` +
+      `👉 Reject them: rejectstrangers go`;
+  }
+
   async function handleRejectAll() {
     const { rejected, failed, totalRejected, totalGroups } = await groupManager.rejectAllPendingRequests();
 
@@ -854,5 +883,5 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
     return `✅ Rejected ${phone} in ${rejected}/${found} group(s)${failed > 0 ? ` (${failed} failed)` : ''}`;
   }
 
-  return { handleAdd, handleSilentAdd, handleKick, handleRemove, handleSkip, handleUnskip, handleDelay, handleDelayAll, handleLinks, handleRefreshLinks, handleSetLink, handleGroupCheck, handleApproveAll, handleRejectAll, handleApprovePhone, handleRejectPhone, handleSendLinks, linksReply, handleRejoin, handleRef, handleRefs };
+  return { handleAdd, handleSilentAdd, handleKick, handleRemove, handleSkip, handleUnskip, handleDelay, handleDelayAll, handleLinks, handleRefreshLinks, handleSetLink, handleGroupCheck, handleApproveAll, handleRejectAll, handleApprovePhone, handleRejectStrangers, handleRejectPhone, handleSendLinks, linksReply, handleRejoin, handleRef, handleRefs };
 }

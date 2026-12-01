@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { isDirectApp } from '../appFlow.js';
 import { buildDmList } from '../dmList.js';
 import { renderHelp } from '../helpText.js';
 import path from 'path';
@@ -40,6 +41,9 @@ function inMonth(dateStr, mm, yyyy) {
 // in BOTH lists — duplicate names and double-counted revenue. When the amounts are equal there is
 // no referral tier to report, so everything paid lands in `full`.
 // Revenue is summed from what was actually paid, so an off-tier amount is never silently dropped.
+// Join money: `add … app` joins paid the app price (₹149) to us, everyone else the joining fee.
+export const joinFees = (ms, config) => ms.reduce((s, m) => s + (isDirectApp(m) ? (config.app?.price ?? 149) : config.joining.fee), 0);
+
 export function splitRenewals(paidRenewals, config) {
   const { fullAmount, referralAmount } = config.renewal;
   const hasReferralTier = referralAmount !== fullAmount;
@@ -114,11 +118,13 @@ export function dailyBreakdown(all, config, dateStr) {
 
   const newToday = all.filter(m => isPaidJoin(m, dateStr) && !renewedOnDate(m) && hasForwardBilling(m));
   const byRenewedAt = (a, b) => (a.lastRenewed || '').localeCompare(b.lastRenewed || '');
-  const renewedToday = all.filter(m => renewedOnDate(m) && Number(m.paidLast) !== 0).sort(byRenewedAt);
-  const autoRenewedToday = all.filter(m => renewedOnDate(m) && Number(m.paidLast) === 0).sort(byRenewedAt);
+  // A direct-app member's later renewals come from the app (the month given there) — not ours.
+  const renewedToday = all.filter(m => renewedOnDate(m) && !isDirectApp(m) && Number(m.paidLast) !== 0).sort(byRenewedAt);
+  const autoRenewedToday = all.filter(m => renewedOnDate(m) && !isDirectApp(m) && Number(m.paidLast) === 0).sort(byRenewedAt);
 
   const { full, referral, revenue: renewalRevenue } = splitRenewals(renewedToday, config);
-  const joinRevenue = newToday.length * config.joining.fee;
+  // `add … app` joins paid the app price (₹149) to us, not the joining fee.
+  const joinRevenue = joinFees(newToday, config);
 
   // Renewals in MONTHS, not in people. Was `full.length + referral.length * 0.5`, which is
   // the same answer for both ordinary tiers (₹90 → 1, ₹45 → 0.5) and the wrong one the moment
@@ -521,7 +527,7 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
       if (!hasForwardBilling(m)) return false;
       return m.joinDate.slice(3, 5) === mm && m.joinDate.slice(6, 10) === yyyy;
     });
-    const joinRevenue = joinsThisMonth.length * config.joining.fee;
+    const joinRevenue = joinFees(joinsThisMonth, config);
 
     const totalRevenue = renewalRevenue + joinRevenue;
     const monthName = now.toLocaleString('en-IN', { month: 'long' });
@@ -740,7 +746,7 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
       // are two payments (see renewedOnJoinDay).
       const joins    = all.filter(m => isPaidJoinRow(m) && inMonth(m.joinDate, mm, yyyy) && !renewedOnJoinDay(m) && hasForwardBilling(m));
       const revenue  = renewed.reduce((s, m) => s + (Number(m.paidLast) || 0), 0)
-                     + joins.length * config.joining.fee;
+                     + joinFees(joins, config);
 
       rows.push(`${label.padEnd(12)} ₹${String(revenue).padStart(5)}  (${renewed.length} renewals + ${joins.length} joins)`);
     }
@@ -904,7 +910,7 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
     const paidRenewed     = renewedThisWeek.filter(m => Number(m.paidLast) > 0);
     const removedThisWeek = all.filter(m => m.status === 'REMOVED' && inLast7(m.lastUpdated));
 
-    const joinRevenue    = newThisWeek.length * config.joining.fee;
+    const joinRevenue    = joinFees(newThisWeek, config);
     const renewalRevenue = paidRenewed.reduce((s, m) => s + (Number(m.paidLast) || 0), 0);
     const totalRevenue   = joinRevenue + renewalRevenue;
     const net = newThisWeek.length - removedThisWeek.length;
@@ -969,7 +975,7 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
     const removedMembers = all.filter(m => m.status === 'REMOVED' && isIn(m.lastUpdated));
     const skippedMembers = all.filter(m => m.status === 'SKIPPED' && isIn(m.lastUpdated));
 
-    const joinRevenue    = newMembers.length * config.joining.fee;
+    const joinRevenue    = joinFees(newMembers, config);
     const totalRevenue   = joinRevenue + renewRevenue;
     const net = newMembers.length - removedMembers.length;
 

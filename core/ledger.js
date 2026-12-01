@@ -1,5 +1,6 @@
 import { google } from 'googleapis';
 import { dailyBreakdown } from './handlers/reportHandlers.js';
+import { isDirectApp } from './appFlow.js';
 import { todayStr, normalizeDateCell, yesterdayStr, columnIndex, datesBetween } from './globalConfig.js';
 
 // The shared daily ledger: every bot writes its own day's counts into ONE spreadsheet the
@@ -29,7 +30,9 @@ const HEADER = ['DATE', 'BOT', 'NEW', 'RENEWED'];
 // this every app payment read as ~1.6 QR renewals (₹149 / ₹90) and the first sync's backfill
 // as a wave of renewals on one day.
 export function ledgerRowsFor(members, config, dates) {
-  const qr = members.filter(m => !m.appPaidUntil);
+  // `add … app` (₹149 paid to us) counts as a NEW join here; the shared LOG holds counts,
+  // so the pooled sheet prices it at the joining fee.
+  const qr = members.filter(m => !m.appPaidUntil || isDirectApp(m));
   return dates.map(date => {
     const { newToday, weightedRenewals } = dailyBreakdown(qr, config, date);
     return { date, bot: config.botName, newJoined: newToday.length, renewed: weightedRenewals };

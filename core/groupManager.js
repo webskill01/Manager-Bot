@@ -303,8 +303,18 @@ export function createGroupManager(sock, config, log) {
     return { approved, failed, totalApproved, totalGroups: pendingByGroup.length };
   }
 
-  // Reject all pending join requests across all groups
-  async function _rejectAllPendingRequests() {
+  // The phone behind a pending request, or null when WhatsApp hides it (LID with no phone_number).
+  function requestPhone(p) {
+    for (const cand of [p.jid, p.id, p.phoneNumber]) {
+      const s = String(cand || '');
+      if (s.includes('@s.whatsapp.net')) return normalizePhone(s.replace('@s.whatsapp.net', '').replace(/\D/g, ''));
+    }
+    return null;
+  }
+
+  // Reject all pending join requests across all groups. keep(phone|null) → true leaves that
+  // request pending (rejectstrangers: members and hidden numbers stay). One call per group.
+  async function _rejectAllPendingRequests(keep = null) {
     const pendingByGroup = await getAllPendingRequests();
     const rejected = [];
     const failed = [];
@@ -312,7 +322,8 @@ export function createGroupManager(sock, config, log) {
 
     for (let i = 0; i < pendingByGroup.length; i++) {
       const { groupId, groupName, pending } = pendingByGroup[i];
-      const jids = pending.map(p => p.jid);
+      const jids = pending.filter(p => !keep || !keep(requestPhone(p))).map(p => p.jid);
+      if (!jids.length) continue;
       try {
         await sock.groupRequestParticipantsUpdate(groupId, jids, 'reject');
         rejected.push({ groupId, groupName, count: jids.length });
@@ -335,7 +346,7 @@ export function createGroupManager(sock, config, log) {
     _approvePending = true;
     return enqueue(() => _approveAllPendingRequests().finally(() => { _approvePending = false; }));
   }
-  function rejectAllPendingRequests() { return enqueue(() => _rejectAllPendingRequests()); }
+  function rejectAllPendingRequests(keep = null) { return enqueue(() => _rejectAllPendingRequests(keep)); }
 
   // Match a pending request to a phone number. Checks every phone-bearing field
   // (jid, id, phoneNumber) so it works whether the request arrives as a phone
@@ -420,5 +431,5 @@ export function createGroupManager(sock, config, log) {
     return { sent, failed };
   }
 
-  return { addToAllGroups, rejoinAdd, removeFromAllGroups, getInviteLinksForMissing, getAllInviteLinks, checkMembership, getAllPendingRequests, approveAllPendingRequests, rejectAllPendingRequests, approveByPhone, rejectByPhone, markAborted, sendToMember };
+  return { addToAllGroups, rejoinAdd, removeFromAllGroups, getInviteLinksForMissing, getAllInviteLinks, checkMembership, getAllPendingRequests, requestPhone, approveAllPendingRequests, rejectAllPendingRequests, approveByPhone, rejectByPhone, markAborted, sendToMember };
 }

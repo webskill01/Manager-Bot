@@ -127,7 +127,7 @@ export function createManualGroupManager(config, log) {
   return {
     manual: true,
     addToAllGroups, rejoinAdd, removeFromAllGroups, getInviteLinksForMissing, getAllInviteLinks,
-    checkMembership, getAllPendingRequests, approveAllPendingRequests,
+    checkMembership, getAllPendingRequests, approveAllPendingRequests, requestPhone: () => null,
     rejectAllPendingRequests, approveByPhone, rejectByPhone, markAborted, sendToMember,
   };
 }
