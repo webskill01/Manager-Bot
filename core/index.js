@@ -58,7 +58,7 @@ import { createGhostRemovalEngine } from './ghostRemovalEngine.js';
 // catchupEngine.js stays on disk but is deliberately NOT wired: every one of its stages
 // posts a group @mention message, which is the path being retired. Reminders are manual
 // (`dmlist`) until the Cloud API cutover. Delete the file once that has run a clean month.
-import { isTracker, detectPublicHost } from './globalConfig.js';
+import { isTracker, detectPublicHost, todayStr } from './globalConfig.js';
 import { usesCloudApi } from './cloudApiSender.js';
 import { createTelegramListener } from './telegramTransport.js';
 import { markLinkedAt, getLinkedAt, inWarmup } from './warmup.js';
@@ -80,6 +80,8 @@ export async function startBot(config, log, authDir) {
   let latestQR = null;
   let qrTimestamp = null;
   let commandParser = null;
+  let appKickTask = null;   // set with the scheduler; replayed on connect if 9 AM was missed
+  const appKickStamp = () => path.join(config.botDir, 'app-kick-last.txt');
   let dripEngine = null;
   let dmSocket = null;
   let schedulerStarted = false;
@@ -250,7 +252,15 @@ export async function startBot(config, log, authDir) {
 
     if (reconnectAttempts > 10) {
       log.error('❌ Max reconnect attempts reached');
-      process.exit(1);
+      // pm2 restarts us and the loop can go on for hours (01-12-2026: 05:45–13:57, nobody
+      // knew). Tell Telegram, at most once an hour, then exit as before.
+      const stamp = path.join(config.botDir, 'reconnect-alert.txt');
+      let last = 0; try { last = Number(fs.readFileSync(stamp, 'utf8')) || 0; } catch { /* first */ }
+      if (Date.now() - last < 3600e3) process.exit(1);
+      try { fs.writeFileSync(stamp, String(Date.now())); } catch { /* best effort */ }
+      Promise.race([notifyTelegram(`🚨 ${config.botName}: WhatsApp keeps failing to connect (${reason}). Restarting — reminders, gate and kicks are paused until it's back.`), new Promise(r => setTimeout(r, 8000))])
+        .finally(() => process.exit(1));
+      return;
     }
 
     log.info(`🔄 Reconnecting in ${(delay / 1000).toFixed(1)}s (attempt ${reconnectAttempts}) [${reason}]`);
@@ -566,6 +576,15 @@ export async function startBot(config, log, authDir) {
 
           // Join requests aren't warm-up work (removals inside still wait): check on every connect.
           appGate?.resume();
+          // The 9 AM app-kick has no replay: a bot that was down at 9 (01-12-2026) skipped a
+          // whole day of removals. On connect, run it if today's hasn't run (9 AM–9 PM).
+          setTimeout(() => {
+            let last = ''; try { last = fs.readFileSync(appKickStamp(), 'utf8').trim(); } catch { /* never ran */ }
+            const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+            if (!appKickTask || last === todayStr() || h < 9 || h >= 21) return;
+            log.info('⏰ app-kick missed today — running it now');
+            appKickTask().catch(err => log.warn(`⚠️  app-kick catch-up: ${err.message}`));
+          }, 5 * 60 * 1000).unref?.();
           if (warmingUp()) {
             const until = new Date(getLinkedAt(authDir) + warmupHours * 3600e3);
             log.warn(`🐣 WARM-UP MODE — fresh link. Engines & scheduled sends paused until ${until.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}. Admin commands still work (auth via remoteJidAlt).`);
@@ -696,9 +715,10 @@ export async function startBot(config, log, authDir) {
               // warm-up and needs a live socket. kickall re-checks each member against the live
               // sheet before removing them, so anyone who paid since 9 AM is skipped.
               ...(appSync ? {
-                appKick: async () => {
+                appKick: appKickTask = async () => {
                   if (skipWarmup('app-expiry removal')) return;
                   if (!getSock()?.user) return log.warn('⏰ App-expiry removal skipped — socket down');
+                  fs.writeFileSync(appKickStamp(), todayStr());
                   await appSync.tick();
                   const reply = removalEngine.kickall({ appOnly: true });
                   if (!reply.startsWith('✅')) await notifyTelegram(reply, config.dripIds);

@@ -40,7 +40,9 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
     catch (err) { log.warn(`⚠️  Invite link fetch failed for ${phone}: ${err.message}`); return []; }
   }
 
-  async function handleAdd(args) {
+  // app: `add Name 98… app` — paid the app price straight to us; the operator gives them the
+  // month on the app by hand. Goes on the app track (APP_PAID_UNTIL) from today.
+  async function handleAdd(args, { app = false } = {}) {
     if (args.length < 2) return '❌ Format: add [name] [phone]  or  add [name] [phone] [date 1-31]';
 
     const mutableArgs = [...args];
@@ -141,7 +143,7 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
         try { const row = await appSync.lookup(phone); if (liveOnApp(row)) paid = row; }
         catch (err) { log.warn(`⚠️  add: app check failed for ${phone} — ${err.message}; adding as pending`); }
       }
-      const until = paid ? appDate(paid.expiresAt) : '';
+      const until = paid ? appDate(paid.expiresAt) : app ? billingDate : '';
 
       await store.add({
         name,
@@ -149,11 +151,11 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
         joinDate: todayStr(),
         billingDate: until || billingDate,
         // App era: no money changes hands at the bot; the app sync fills paidLast on payment.
-        paidLast: paid ? (paid.lastAmount ?? 0) : appMode ? 0 : config.joining.fee,
+        paidLast: paid ? (paid.lastAmount ?? 0) : app ? (config.app?.price ?? 149) : appMode ? 0 : config.joining.fee,
         reference: referrerPhone || '',
         refCreditDate,
         // Tracker bots start everyone at NEW — the head of the call funnel.
-        ...(isTracker(config) ? { status: 'NEW' } : paid ? { appPaidUntil: until } : appMode ? { status: APP_STATUS_PENDING } : {}),
+        ...(isTracker(config) ? { status: 'NEW' } : (paid || app) ? { appPaidUntil: until } : appMode ? { status: APP_STATUS_PENDING } : {}),
       });
 
       // Build referrer note (computed after add so store cache includes new member)
@@ -186,6 +188,11 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
 
       if (paid) {
         return `✅ ${name} added — already paid on the app, active till ${friendlyDate(until)}.${refNote}\n\n${await linksReply(phone)}`;
+      }
+      if (app) {
+        const appLink = config.appGroupLink ? `\n\n📲 App group: ${config.appGroupLink}` : '';
+        return `✅ ${name} added (app) — ₹${config.app?.price ?? 149} paid to us, till ${friendlyDate(until)}.\n` +
+          `👉 Give them the month on the app till ${until}.${refNote}\n\n${await linksReply(phone)}${appLink}`;
       }
       // No links until they pay: the app sync pings with the links the moment it sees it.
       if (appMode) {

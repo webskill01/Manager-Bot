@@ -253,13 +253,14 @@ export function createAppGate({ config, log, getSock, groupScan, appSync, fleet,
     return `🚪 App gate ${st.active ? 'ON' : 'off'} — ${st.queue.length} queued for removal, ${st.pendingNone.length} awaiting \`appclean go\`.`;
   }
   // Boot / reconnect: catch requests made while offline, resume the queue.
-  // Plus a pass every 30 min: the join-request event can be missed (reconnects, old requests).
+  // Plus a pass every 5 min: in practice the join-request event never fires (every approval on
+  // 01-12-2026 came from this sweep), so this IS the gate. One query per pass.
   let sweep = null;
   function resume() {
     if (!load().active) return;
     later(10 * 60 * 1000);
     setTimeout(() => gateRequests(), 60_000).unref?.();
-    if (!sweep) { sweep = setInterval(() => gateRequests(), 30 * 60 * 1000); sweep.unref?.(); }
+    if (!sweep) { sweep = setInterval(() => gateRequests(), 5 * 60 * 1000); sweep.unref?.(); }
   }
 
   return { onJoinRequest, gateRequests, sweepExpired, clean, start, stop, status, resume };

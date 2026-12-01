@@ -3,6 +3,7 @@ import { createGroupManager } from './groupManager.js';
 import path from 'path';
 import { daysFromToday, normalizePhone as normPhone, getReferralsInBillingPeriod, todayStr, friendlyDate, sleep, isTracker, pickVariant, resolveWhatsAppJid, lidFor } from './globalConfig.js';
 import { createMemberHandlers } from './handlers/memberHandlers.js';
+import { saveMemberContact, contactLabel } from './contacts.js';
 import { createRenewalHandlers } from './handlers/renewalHandlers.js';
 import { createLookupHandlers } from './handlers/lookupHandlers.js';
 import { createReportHandlers } from './handlers/reportHandlers.js';
@@ -81,9 +82,24 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
   const appH = appSync ? createAppHandlers({ config, appSync, client: appClient, fleet, log, groupScan }) : null;
   const renewalH = createRenewalHandlers(store, config, log);
   const lookupH = createLookupHandlers(store, config, log);
-  const reportH = createReportHandlers(store, config, botStartTime, log, ledger);
+  // bot-nitin: reports cover the GROUP flow only — app numbers are in the EaseCab admin panel.
+  // Same rule as the ledger: a row with APP_PAID_UNTIL is app track.
+  const reportStore = appSync ? { ...store, getAll: () => store.getAll().filter(m => !m.appPaidUntil), getActive: () => store.getActive().filter(m => !m.appPaidUntil) } : store;
+  const reportH = createReportHandlers(reportStore, config, botStartTime, log, ledger);
+  // App-only bot (abhi): its money reports stay the app's.
+  const appMoney = appH && config.groupTrack === false;
   const trackerH = createTrackerHandlers(store, groupManager, config, log);
   const tracker = isTracker(config);
+  // add / renewed → save the member as a WhatsApp contact on the number that DMs them
+  // ("Name - DD", "Name - DD EC" for app payers). App ones are remembered by the intake so
+  // app renewals rename them.
+  async function contactFor(phone) {
+    const m = store.findByPhone(phone);
+    if (!m || tracker || config.transport === 'telegram') return '';
+    const note = await saveMemberContact((addSide?.getSock || getSock)?.(), m, log);
+    if (m.appPaidUntil && note.startsWith('\n📇')) appIntake?.remember?.(phone, m.name, contactLabel(m.name, m.billingDate, true));
+    return note;
+  }
   // True when this bot has no WhatsApp socket at all — the operator commands it over
   // Telegram and every group action is theirs to perform by hand.
   const noWhatsApp = config.transport === 'telegram';
@@ -609,7 +625,21 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
     // case's failure back into the catch, so the operator always gets an answer.
     const dispatch = async () => {
       switch (cmd) {
-        case 'add':        return memberH.handleAdd(args);
+        case 'add': {
+          // add Name 98… [day] [app|group] [ref …] — group is the default.
+          const cut = args.findIndex(a => a.toLowerCase() === 'ref');
+          const head = cut === -1 ? [...args] : args.slice(0, cut);
+          const tail = cut === -1 ? [] : args.slice(cut);
+          const ti = head.findLastIndex((a, i) => i >= 2 && /^(app|group)$/i.test(a));
+          const app = ti !== -1 && head[ti].toLowerCase() === 'app';
+          if (ti !== -1) head.splice(ti, 1);
+          if (app && !appSync) return '❌ `add … app` is for the EaseCab app bot (bot-nitin) only.';
+          const reply = await memberH.handleAdd([...head, ...tail], { app });
+          if (!reply.startsWith('✅')) return reply;
+          const note = await contactFor(normPhone(head.filter(a => /^\+?\d{3,}$/.test(a)).join('')));
+          const [first, ...rest] = reply.split('\n');
+          return [first + note, ...rest].join('\n');
+        }
         case 'addsilent':  return memberH.handleSilentAdd(args);
         // Deleted: `add` no longer sends anything, so the two commands became the same
         // operation. Kept as a named case rather than falling through to "Unknown command"
@@ -671,10 +701,14 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
             `See everything:      log`;
 
         case 'renewed': {
-          // App members renew on the app; group-track members are marked by hand as before.
-          const rm = store.findByPhone(normPhone(mergePhoneFromStart(args)[0] || ''));
-          if (appH && (config.groupTrack === false || rm?.appPaidUntil)) return `❌ Renewals come from the app now — nothing to mark by hand.\nCheck someone: platform ${normPhone(mergePhoneFromStart(args)[0] || '') || '[phone]'}`;
-          return renewalH.handleRenewed(mergePhoneFromStart(args));
+          // App-only bot: renewals come from the app. Elsewhere `renewed` is a group payment —
+          // on an app-track member it moves them back to the group flow (handleRenewed clears S).
+          const ra = mergePhoneFromStart(args), rp = normPhone(ra[0] || '');
+          if (appH && config.groupTrack === false) return `❌ Renewals come from the app now — nothing to mark by hand.\nCheck someone: platform ${rp || '[phone]'}`;
+          const before = store.findByPhone(rp)?.billingDate;
+          const reply = await renewalH.handleRenewed(ra);
+          const after = store.findByPhone(rp);
+          return after && after.billingDate !== before ? reply + await contactFor(rp) : reply;
         }
         case 'advance':    return renewalH.handleAdvance(mergePhoneFromStart(args));
         case 'due':        return renewalH.handleDue(args);
@@ -692,9 +726,9 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
         case 'status':     return lookupH.handleStatus(mergePhoneFromStart(args));
 
         case 'digest':     return reportH.handleMorningDigest();
-        case 'summary':    return appH ? appH.handleSummary(args) : reportH.handleSummary(args);
+        case 'summary':    return appMoney ? appH.handleSummary(args) : reportH.handleSummary(args);
         case 'stats':      return reportH.handleStats();
-        case 'revenue':    return appH ? appH.handleRevenue(args) : reportH.handleRevenue();
+        case 'revenue':    return appMoney ? appH.handleRevenue(args) : reportH.handleRevenue();
         case 'platform':   return appH ? appH.handlePlatform(mergePhoneFromStart(args)) : noApp();
         case 'today':      return appH ? appH.handleToday() : noApp();
         case 'appstats':   return appH ? appH.handleAppStats(args) : noApp();
@@ -713,14 +747,14 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
         case 'growth':     return reportH.handleGrowth();
         // App era: sheet money is QR money (refunded) and the partner split is gone — every money
         // report becomes the pooled app revenue, which only bot-nitin shows.
-        case 'forecast':   return appH ? appH.handleRevenue(['month']) : reportH.handleForecast();
-        case 'trend':      return appH ? appH.handleRevenue(['month']) : reportH.handleTrend();
+        case 'forecast':   return appMoney ? appH.handleRevenue(['month']) : reportH.handleForecast();
+        case 'trend':      return appMoney ? appH.handleRevenue(['month']) : reportH.handleTrend();
         case 'churn':      return reportH.handleChurn();
         case 'norenew':    return reportH.handleNoRenew();
-        case 'collection': return appH ? appH.handleRevenue(['month']) : reportH.handleCollection();
+        case 'collection': return appMoney ? appH.handleRevenue(['month']) : reportH.handleCollection();
         case 'tenure':     return reportH.handleTenure();
-        case 'weekly':     return appH ? appH.handleRevenue(['week']) : reportH.handleWeekly();
-        case 'monthly':    return appH ? appH.handleRevenue(['month']) : reportH.handleMonthly(args);
+        case 'weekly':     return appMoney ? appH.handleRevenue(['week']) : reportH.handleWeekly();
+        case 'monthly':    return appMoney ? appH.handleRevenue(['month']) : reportH.handleMonthly(args);
         case 'audit':      return reportH.handleAudit();
         case 'diag':       return handleDiag();
         case 'notinsheet': return handleNotInSheet(args);

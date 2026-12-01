@@ -73,6 +73,8 @@ Reminders go 5 days before, 2 days before and on the day. Unpaid → removed at 
     members: `👤 MEMBERS
 • add [Name] [phone] / [day] / ref [refPhone]
 • add [Name] [phone] ref [refPhone] prev  →  credit ref to referrer's PREVIOUS billing period
+• add [Name] [phone] app  →  (bot-nitin) paid ₹149 to us: app track, month on the app given by hand
+• add / renewed also save their WhatsApp contact: "Name - DD" (app: "Name - DD EC")
 • addsilent [Name] [phone]  →  sheet only, no links, NOT counted as new member
 • rejoin [phone] / [phone] [day]
 • kick [phone]

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalizePhone, randomBetween, todayStr, formatDateTime } from './globalConfig.js';
+import { normalizePhone, randomBetween, todayStr, formatDateTime, daysFromToday } from './globalConfig.js';
 import { liveOnApp } from './appFlow.js';
 import { appDate } from './appSync.js';
 
@@ -65,7 +65,7 @@ const phoneOfJid = (jid) => String(jid || '').endsWith('@s.whatsapp.net')
 export function createAppIntake({ config, log, getSock, appSync, fleet, store, notify, afterTemplate = () => {}, appGroupPhones = () => [] }) {
   const file = path.join(config.botDir, 'app-intake.json');
   const tags = config.contactTags || { 'bot-abhi': 'ST', 'bot-sachin2': 'MT' };
-  const moveFrom = new Set(config.contactMoveFrom || ['bot-abhi']);   // users who move here; MT users stay on sachin
+  const moveFrom = new Set(config.contactMoveFrom || ['bot-abhi', 'bot-sachin2', 'bot-aayush2']);   // an app payer moves here from any other bot; their old row goes MOVED (= kicked there)
   const load = () => { try { return { contacts: {}, replied: {}, dms: {}, links: {}, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { return { contacts: {}, replied: {}, dms: {}, links: {} }; } };
   const save = (st) => fs.writeFileSync(file, JSON.stringify(st, null, 2));
 
@@ -206,7 +206,10 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
   function backfill() {
     if (backfilling) return 'ℹ️ Already running — the summary comes on Telegram when it ends.';
     const done = load().contacts;
-    const phones = [...appGroupPhones()].filter(p => !done[p]);
+    // App group + every sheet row still on a running app plan (paid-group app payers too).
+    const live = store.getAll().filter(m => m.status === 'ACTIVE' && m.appPaidUntil && (daysFromToday(m.appPaidUntil) ?? -1) >= 0).map(m => m.phone);
+    const known = new Set(Object.values(done).map(c => c.appPhone));
+    const phones = [...new Set([...appGroupPhones(), ...live])].filter(p => !done[p] && !known.has(p));
     if (!phones.length) return 'ℹ️ Everyone in the app group is already intaken (or no group scan yet).';
     backfilling = true;
     (async () => {
@@ -225,7 +228,7 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
       await notify(`📇 *App group intake done* — ${phones.length} checked\n✅ saved ${n.saved} · not paid ${n.unpaid} · no sheet + no app name ${n.nosheet} (left for the template)` +
         (n.failed.length ? `\n⚠️ ${n.failed.length} problem(s):\n${n.failed.slice(0, 30).join('\n')}` : ''));
     })().catch(err => { backfilling = false; log.warn(`⚠️  Intake backfill: ${err.message}`); });
-    return `▶️ Intake for ${phones.length} app-group member(s) started, 3–8 s apart (~${Math.ceil(phones.length * 6 / 60)} min). Summary on Telegram at the end.`;
+    return `▶️ Intake for ${phones.length} app payer(s) (app group + sheet) started, 3–8 s apart (~${Math.ceil(phones.length * 6 / 60)} min). Summary on Telegram at the end.`;
   }
 
   // `intake` — people whose template came before the listener: one per line, "phone [name]".
@@ -278,11 +281,26 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
     return `📇 ${n} intaken · ST ${count('ST')} · MT ${count('MT')}\n${changed.length ? changed.join('\n') : 'No tag changes.'}`;
   }
 
-  // App payment rows (appSync onAppPaid): rename saved contacts to the new expiry day.
-  async function onPaid(rows) {
+  // `add Name 98… app` saved this contact by hand: record it so app renewals rename it.
+  function remember(phone, name, saved) {
     const st = load();
+    st.contacts[phone] = { name: firstName(name) || name, tag: '', appPhone: phone, saved, added: true, at: formatDateTime(new Date()) };
+    save(st);
+  }
+
+  // App payment rows (appSync onAppPaid): rename saved contacts to the new expiry day, and
+  // intake anyone paying who has no contact yet — every app payer gets an EC contact, not
+  // only the ones who sent the template.
+  async function onPaid(rows) {
     const sock = getSock();
     if (!sock) return;
+    for (const r of rows) {
+      const appPhone = normalizePhone(String(r.phone));
+      if (Object.values(load().contacts).some(c => c.appPhone === appPhone)) continue;
+      try { const out = await auto(appPhone); if (out) { log.info(out.replace(/\n/g, ' · ')); if (out.includes('⚠️') || out.includes('↪️')) await notify(out); } }
+      catch (err) { log.warn(`⚠️  Intake on payment ${appPhone}: ${err.message}`); }
+    }
+    const st = load();
     // No rejoin link for the kicked: WhatsApp blocks removed people from link and request
     // (tested 26-11-2026). The payment ping tells the operator to add them by hand.
     for (const r of rows) {
@@ -304,5 +322,5 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
     for (const m of messages || []) handle(m).catch(err => log.warn(`⚠️  Intake: ${err.message}`));
   };
 
-  return { handle, onUpsert, onPaid, manual, hasDm, auto, appPhoneOf, knows, link };
+  return { handle, onUpsert, onPaid, manual, hasDm, auto, appPhoneOf, knows, link, remember };
 }

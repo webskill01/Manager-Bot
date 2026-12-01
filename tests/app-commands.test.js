@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createMemberHandlers, appPitch } from '../core/handlers/memberHandlers.js';
 import { buildPeople, splitBlock, createAppHandlers } from '../core/handlers/appHandlers.js';
 import { createFleetView, paidPing } from '../core/fleetView.js';
-import { formatDate } from '../core/globalConfig.js';
+import { formatDate, daysFromToday } from '../core/globalConfig.js';
 import { createGroupScan, fromTab, toTab } from '../core/groupScan.js';
 import { buildAllNumbers } from '../core/allNumbers.js';
 
@@ -259,4 +259,17 @@ test('ALL_NUMBERS: keeps A-F, adds the app columns, appends phones it lacks', ()
   assert.strictEqual(added, 2);
   assert.deepStrictEqual(rows.slice(3).map(r => [r[0], r[2], r[5], r[6]]).sort(),
     [['9000000002', 'bot-abhi (ACTIVE)', 'ACTIVE', 'NO'], ['9000000003', 'not in any sheet', 'IN GROUPS', 'NO']]);
+});
+
+test('add … app on bot-nitin: paid us 149 → app track a month out, links in the reply', async () => {
+  const store = memStore();
+  const cfg = { ...config(), botName: 'bot-nitin', groupTrack: undefined, app: { price: 149 } };
+  const reply = await createMemberHandlers(store, groupManager, cfg, log, fakeSync(null)).handleAdd(['Ravi', '9000000001'], { app: true });
+  const r = store.rows[0];
+  assert.strictEqual(r.status, 'ACTIVE');
+  assert.strictEqual(r.paidLast, 149);
+  assert.strictEqual(r.appPaidUntil, r.billingDate);
+  assert.ok(daysFromToday(r.billingDate) >= 28);
+  assert.match(reply, /Give them the month on the app/);
+  assert.match(reply, /chat\.whatsapp\.com/);
 });

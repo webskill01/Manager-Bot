@@ -74,6 +74,8 @@ export function createRenewalHandlers(store, config, log) {
       paidLast: amount,
       lastRenewed: formatDateTime(new Date()),
       delayUntil: '', // clear any pending payment-delay snooze on renewal
+      // Paid by QR → group flow from now on, even if they were on the app track before.
+      ...(member.appPaidUntil ? { appPaidUntil: '' } : {}),
     });
 
     // Belt-and-suspenders against the double-reminder bug: mark this phone handled in

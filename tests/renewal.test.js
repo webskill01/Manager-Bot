@@ -71,3 +71,11 @@ test('same-month renewal is blocked without force', async () => {
   assert.match(reply, /already renewed this month/i);
   fs.rmSync(config.botDir, { recursive: true, force: true });
 });
+
+test('renewed on an app-track member moves them to the group flow (APP_PAID_UNTIL cleared)', async () => {
+  const store = makeStore([{ name: 'A', phone: '9000000001', status: 'ACTIVE', billingDate: formatDate(new Date()), renewals: 1, paidLast: 149, lastRenewed: '', appPaidUntil: formatDate(new Date()) }]);
+  await createRenewalHandlers(store, makeConfig(), log).handleRenewed(['9000000001']);
+  const m = store.findByPhone('9000000001');
+  assert.equal(m.appPaidUntil, '');
+  assert.equal(m.paidLast, 90);
+});
