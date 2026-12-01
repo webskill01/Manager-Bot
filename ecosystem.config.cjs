@@ -55,11 +55,11 @@ module.exports = {
       log_type: 'raw',
       env: {
         NODE_ENV: 'production',
-        PUBLIC_HOST: '161.118.166.229',
+        PUBLIC_HOST: '217.217.249.93',
         TZ: 'Asia/Kolkata',
         NODE_OPTIONS: '--max-old-space-size=256',
         BOT_NAME: 'bot-abhi',
-        STATS_PORT: '3004',
+        STATS_PORT: '3011',
       },
     },
     {
@@ -90,7 +90,7 @@ module.exports = {
         TZ: 'Asia/Kolkata',
         NODE_OPTIONS: '--max-old-space-size=256',
         BOT_NAME: 'bot-sachin2',
-        STATS_PORT: '3005',
+        STATS_PORT: '3012',
       },
     },
     {
@@ -121,8 +121,26 @@ module.exports = {
         TZ: 'Asia/Kolkata',
         NODE_OPTIONS: '--max-old-space-size=256',
         BOT_NAME: 'bot-aayush2',
-        STATS_PORT: '3006',
+        STATS_PORT: '3013',
       },
+    },
+    {
+      // Bots panel (botpanel/): own hostname → 127.0.0.1:8120. Config in botpanel/.env.
+      name: 'bots-panel',
+      script: './botpanel/server.js',
+      cwd: './',
+      instances: 1,
+      exec_mode: 'fork',
+      autorestart: true,
+      watch: false,
+      restart_delay: 5000,
+      max_memory_restart: '200M',
+      log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
+      error_file: './logs/bots-panel-error.log',
+      out_file: './logs/bots-panel-out.log',
+      merge_logs: true,
+      log_type: 'raw',
+      env: { NODE_ENV: 'production', TZ: 'Asia/Kolkata' },
     },
     {
       // panel.easecab.com: nginx → 127.0.0.1:8110. Config in panel/.env (see panel/README.md).

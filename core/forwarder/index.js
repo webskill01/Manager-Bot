@@ -166,6 +166,53 @@ export function createForwarder({
     return [...new Set(scope)].filter((c) => c !== '*' && !seenCities.has(c.toLowerCase()));
   }
 
+  // Every group this bot can post to → the pipelines / paths that lead there.
+  function targets() {
+    const via = new Map();
+    const add = (jid, label) => { if (jid) via.set(jid, [...(via.get(jid) || []), label]); };
+    if (cfg?.mode === 'paths') {
+      for (const j of cfg.paidCommonGroupId || []) add(j, 'paid');
+      for (const [city, j] of Object.entries(cfg.cityTargetGroups || {})) add(j, city);
+      add(cfg.freeCommonGroupId, 'free');
+    } else {
+      for (const p of cfg?.pipelines || []) for (const j of p.targetGroups || []) add(j, p.name);
+    }
+    return [...via].map(([jid, labels]) => ({ jid, via: labels }));
+  }
+
+  // Panel edits. Only these keys, validated, written back into forwarder.json (other keys
+  // and comments kept) and applied through the normal hot-reload path.
+  function update(patch = {}) {
+    const known = new Set(targets().map((t) => t.jid));
+    const bool = (v) => typeof v === 'boolean';
+    const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    const jids = (v) => Array.isArray(v) && v.every((j) => known.has(j));
+    const rules = {
+      enabled: bool, paused: bool,
+      sources: (v) => v === 'all' || v === 'own',
+      skipChance: (v) => typeof v === 'number' && v >= 0 && v <= 0.9,
+      limits: (v) => v && int(v.hourly, 1, 500) && int(v.daily, 1, 5000) && Object.keys(v).length === 2,
+      jitterMs: (v) => Array.isArray(v) && v.length === 2 && int(v[0], 0, 60000) && int(v[1], v[0], 60000),
+      disabledTargets: jids, alwaysOn: jids,
+    };
+    for (const [k, v] of Object.entries(patch)) {
+      if (!rules[k]) throw new Error(`unknown setting: ${k}`);
+      if (!rules[k](v)) throw new Error(`invalid ${k}`);
+    }
+    const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+    const tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ ...raw, ...patch }, null, 2));
+    fs.renameSync(tmp, file);
+    reload();
+    return settings();
+  }
+
+  const settings = () => ({
+    enabled: !!cfg?.enabled, paused: !!cfg?.paused, sources: cfg?.sources || 'own', mode: cfg?.mode,
+    skipChance: cfg?.skipChance || 0, limits: cfg?.limits || DEFAULT_LIMITS, jitterMs: cfg?.jitterMs || DEFAULT_JITTER,
+    disabledTargets: cfg?.disabledTargets || [], alwaysOn: cfg?.alwaysOn || [],
+  });
+
   reload();
   if (watch) {
     try { fs.watchFile(file, { interval: 1000, persistent: false }, (a, b) => { if (a.mtimeMs !== b.mtimeMs) reload(); }); }
@@ -185,6 +232,9 @@ export function createForwarder({
     onUpsert,
     idle: () => chain,
     unmatchedCities,
-    stats: () => ({ enabled: !!cfg?.enabled, mode: cfg?.mode, sources: cfg?.sources || 'own', paused: !!cfg?.paused, skipChance: cfg?.skipChance || 0, stream: intake?.status() || null, fallback: fallbackWas, ...stats }),
+    targets,
+    update,
+    settings,
+    stats: () => ({ enabled: !!cfg?.enabled, mode: cfg?.mode, sources: cfg?.sources || 'own', paused: !!cfg?.paused, skipChance: cfg?.skipChance || 0, stream: intake?.status() || null, fallback: fallbackWas, ...stats, usage: sender.usage?.() || null }),
   };
 }

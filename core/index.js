@@ -27,6 +27,8 @@ process.stdout.write = (chunk, encoding, callback) => {
   return _origStdoutWrite(chunk, encoding, callback);
 };
 
+import fs from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import QRCode from 'qrcode';
 import pino from 'pino';
@@ -60,6 +62,7 @@ import { isTracker, detectPublicHost } from './globalConfig.js';
 import { usesCloudApi } from './cloudApiSender.js';
 import { createTelegramListener } from './telegramTransport.js';
 import { markLinkedAt, getLinkedAt, inWarmup } from './warmup.js';
+import { mountAdmin } from './adminApi.js';
 import { createForwarder } from './forwarder/index.js';
 
 const BOT_START_TIME = Date.now();
@@ -764,7 +767,7 @@ export async function startBot(config, log, authDir) {
     const port = config.statsPort;
 
     app.get('/ping', (_, res) => res.send('ALIVE'));
-    app.get('/health', (_, res) => res.json({
+    const health = () => ({
       status: sock?.user ? 'healthy' : (loggedOut ? 'logged-out' : 'degraded'),
       connected: !!sock?.user,
       loggedOut,
@@ -775,7 +778,54 @@ export async function startBot(config, log, authDir) {
       members: store.getAll().length,
       forwarding: forwarder.stats(),
       uptime: Date.now() - BOT_START_TIME,
-    }));
+    });
+    app.get('/health', (_, res) => res.json(health()));
+    // Bots panel (botpanel/): stats + forwarder controls, only when PANEL_TOKEN is set.
+    mountAdmin(app, {
+      token: process.env.PANEL_TOKEN, forwarder, getSock, log,
+      health: () => ({ ...health(), botName: config.botName, warmingUp: warmingUp(), waitingForQr: !sock?.user && !!latestQR }),
+      exit: () => gracefulShutdown('panel restart'),
+      session: {
+        // Soft reconnect: new socket, same keys. Not after a 401/403 — that needs a reset.
+        reconnect() {
+          if (loggedOut) throw new Error('Logged out by WhatsApp — reset the session and scan a new QR');
+          reconnectAttempts = 0;
+          if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+          connectToWhatsApp().catch((err) => log.error(`❌ panel reconnect: ${err.message}`));
+        },
+        // Fresh link: the old keys are MOVED aside (never deleted), then a new QR comes up.
+        reset() {
+          log.warn('🛠️  [admin] session reset from the panel — new QR follows');
+          if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+          destroySocket('panel reset');
+          const backup = `${authDir}.reset-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+          if (fs.existsSync(authDir)) fs.renameSync(authDir, backup);
+          authState = null; saveCreds = null; latestQR = null; qrTimestamp = null;
+          loggedOut = false; reconnectAttempts = 0; isConnecting = false;
+          connectToWhatsApp().catch((err) => log.error(`❌ panel reset: ${err.message}`));
+          return path.basename(backup);
+        },
+        async qr() {
+          if (!latestQR || Date.now() - (qrTimestamp || 0) > 60000) return null;
+          return { image: await QRCode.toDataURL(latestQR, { width: 360, margin: 2 }), at: qrTimestamp };
+        },
+        async pair(number) {
+          if (sock?.user) throw new Error('Already connected');
+          if (!sock || !latestQR) throw new Error('Not ready yet — wait for the QR, then retry');
+          let digits = String(number || '').replace(/D/g, '');
+          if (digits.length === 10) digits = `91${digits}`;
+          if (digits.length < 11 || digits.length > 15) throw new Error('Enter the 10-digit number');
+          return sock.requestPairingCode(digits);
+        },
+        // Fresh links wait warmupHours before engines and forwarding start; this ends it now.
+        endWarmup() {
+          const m = path.join(authDir, 'linked-at.json');
+          if (fs.existsSync(m)) fs.renameSync(m, `${m}.bak-warmup-skipped`);
+          log.warn('🛠️  [admin] warm-up ended from the panel — reconnecting so engines start');
+          this.reconnect();
+        },
+      },
+    });
     // Status contract consumed by the scan page (mirrors whatsapp-multibot /status).
     app.get('/status', (_, res) => res.json({
       botName: config.botName,

@@ -94,6 +94,7 @@ bots/*/group-scan.json
 .superpowers/
 # EaseCab panel: secrets, data, build output
 panel/.env
+botpanel/.env
 panel/service-account.json
 panel/*.db
 panel/*.db-*

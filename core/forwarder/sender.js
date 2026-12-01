@@ -52,6 +52,7 @@ export function createSender({
   const c = { ...DEFAULTS, ...opts };
   const sent = { hourly: [], daily: [] };
   const lastSend = new Map();
+  const perTarget = new Map();   // jid → messages sent since start (panel stats)
   const breaker = { failures: 0, open: false };
   const between = (min, max) => Math.floor(random() * (max - min + 1)) + min;
 
@@ -133,6 +134,7 @@ export function createSender({
           await sendOnce(getSock, jid, text);   // single retry on timeout
         }
         ok++;
+        perTarget.set(jid, (perTarget.get(jid) || 0) + 1);
         if (breaker.failures > 0) breaker.failures--;
       } catch (err) {
         log.error(`❌ [fwd] ${label} → ${jid.slice(0, 18)}… ${err.message}`);
@@ -144,5 +146,15 @@ export function createSender({
     return { sent: ok, total: order.length };
   }
 
-  return { send, breaker };
+  // Rides counted against the limits: last hour, last 24h, and 24 hourly buckets (oldest
+  // first) for the panel. ponytail: in memory, so it resets on restart like the limits do.
+  function usage() {
+    const t = now();
+    const day = sent.daily.filter((x) => t - x < 86_400_000);
+    const byHour = Array(24).fill(0);
+    for (const x of day) byHour[23 - Math.floor((t - x) / 3_600_000)]++;
+    return { hour: day.filter((x) => t - x < 3_600_000).length, day: day.length, byHour, perTarget: Object.fromEntries(perTarget) };
+  }
+
+  return { send, breaker, usage };
 }
