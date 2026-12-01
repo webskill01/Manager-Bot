@@ -21,6 +21,14 @@ export const APP_STATUS_PENDING = 'PENDING_APP';
 // though the member sits on the app track. `renewed` clears S, after which it is a group row.
 export const isDirectApp = (m) => !!m?.appPaidUntil && /\bdirect app\b/i.test(m?.refLog || '');
 
+// Rows the group-flow money reports see: group rows + direct-app rows. A direct-app row's
+// renewal is ours only when `renewed … app` stamped that day ("paid us DD-MM-YYYY" in REF_LOG);
+// one the app granted on its own is hidden (lastRenewed blanked) so it never reads as our cash.
+export const groupView = (members) => members
+  .filter(m => !m.appPaidUntil || isDirectApp(m))
+  .map(m => isDirectApp(m) && m.lastRenewed && !String(m.refLog || '').includes(`paid us ${m.lastRenewed.slice(0, 10)}`)
+    ? { ...m, lastRenewed: '' } : m);
+
 export function liveOnApp(row, nowIso = new Date().toISOString()) {
   return !!row && row.status === 'active' && !!row.expiresAt && row.expiresAt > nowIso;
 }

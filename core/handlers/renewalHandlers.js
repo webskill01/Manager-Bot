@@ -1,6 +1,13 @@
 import { normalizePhone, formatDate, todayStr, daysFromToday, formatDateTime, getReferralsInBillingPeriod, nextBillingForDay, isDelayActive, clampedBillingDate, parseDate } from '../globalConfig.js';
 import { markPhoneReminded } from '../reminderSender.js';
 
+// REF_LOG for a direct-app payment today: keeps "direct app", replaces the last "paid us" stamp.
+export function directAppLog(refLog = '') {
+  const base = String(refLog || '').replace(/ · paid us \d{2}-\d{2}-\d{4}/g, '');
+  const tagged = /\bdirect app\b/i.test(base) ? base : base ? `${base} | direct app` : 'direct app';
+  return `${tagged} · paid us ${todayStr()}`;
+}
+
 export function createRenewalHandlers(store, config, log) {
 
   async function handleRenewed(args) {
@@ -25,10 +32,13 @@ export function createRenewalHandlers(store, config, log) {
     let amount = config.renewal.fullAmount;
     let billingDay = null;
     const isForce = args.slice(1).some(a => a.toLowerCase() === 'force');
+    // `renewed X app`: ₹149 paid straight to us for a month on the app (stays on the app track).
+    const isApp = args.slice(1).some(a => a.toLowerCase() === 'app');
+    if (isApp) amount = config.app?.price ?? 149;
     for (const arg of args.slice(1)) {
       if (/^\d{1,2}$/.test(arg) && parseInt(arg) >= 1 && parseInt(arg) <= 31) {
         billingDay = parseInt(arg);
-      } else if (arg === referralToken) {
+      } else if (arg === referralToken && !isApp) {
         amount = config.renewal.referralAmount;
       }
     }
@@ -75,13 +85,19 @@ export function createRenewalHandlers(store, config, log) {
       lastRenewed: formatDateTime(new Date()),
       delayUntil: '', // clear any pending payment-delay snooze on renewal
       // Paid by QR → group flow from now on, even if they were on the app track before.
-      ...(member.appPaidUntil ? { appPaidUntil: '' } : {}),
+      // `… app` instead keeps them on the app till the new date and stamps the payment as ours.
+      ...(isApp ? { appPaidUntil: newBillingDate, refLog: directAppLog(member.refLog) }
+        : member.appPaidUntil ? { appPaidUntil: '' } : {}),
     });
 
     // Belt-and-suspenders against the double-reminder bug: mark this phone handled in
     // today's reminder state so a same-day batch can never target a just-renewed member.
     if (config.botDir) markPhoneReminded(config.botDir, phone);
 
+    if (isApp) {
+      return `✅ ${member.name} renewed (app) — ₹${amount} paid to us\n📅 Till ${newBillingDate}\n🔄 Total renewals: ${member.renewals + 1}\n` +
+        `👉 Give them the month on the app till ${newBillingDate}`;
+    }
     const type = amount === config.renewal.fullAmount ? 'full' : 'referral';
     if (isAdvance) {
       return `✅ ${member.name} — advance payment @ ₹${amount} (${type})\n📦 Billing extended a month → ${newBillingDate}\n🔄 Total renewals: ${member.renewals + 1}`;

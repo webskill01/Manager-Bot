@@ -79,3 +79,20 @@ test('renewed on an app-track member moves them to the group flow (APP_PAID_UNTI
   assert.equal(m.appPaidUntil, '');
   assert.equal(m.paidLast, 90);
 });
+
+test('renewed … app: ₹149 to us, stays on the app, counted as our renewal', async () => {
+  const { groupView } = await import('../core/appFlow.js');
+  const { dailyBreakdown } = await import('../core/handlers/reportHandlers.js');
+  const today = formatDate(new Date());
+  const store = makeStore([{ name: 'A', phone: '9000000001', status: 'ACTIVE', billingDate: today, renewals: 1, paidLast: 149, lastRenewed: '', appPaidUntil: today, refLog: 'direct app' }]);
+  const config = { ...makeConfig(), app: { price: 149 } };
+  const reply = await createRenewalHandlers(store, config, log).handleRenewed(['9000000001', 'app']);
+  const m = store.findByPhone('9000000001');
+  assert.match(reply, /renewed \(app\) — ₹149/);
+  assert.equal(m.paidLast, 149);
+  assert.equal(m.appPaidUntil, m.billingDate);
+  assert.match(m.refLog, new RegExp(`^direct app · paid us ${today}$`));
+  assert.equal(dailyBreakdown(groupView([m]), config, today).renewalRevenue, 149);
+  // The same row renewed by the app itself (no "paid us" stamp for that day) is not our money.
+  assert.equal(dailyBreakdown(groupView([{ ...m, refLog: 'direct app' }]), config, today).renewalRevenue, 0);
+});

@@ -118,9 +118,8 @@ export function dailyBreakdown(all, config, dateStr) {
 
   const newToday = all.filter(m => isPaidJoin(m, dateStr) && !renewedOnDate(m) && hasForwardBilling(m));
   const byRenewedAt = (a, b) => (a.lastRenewed || '').localeCompare(b.lastRenewed || '');
-  // A direct-app member's later renewals come from the app (the month given there) — not ours.
-  const renewedToday = all.filter(m => renewedOnDate(m) && !isDirectApp(m) && Number(m.paidLast) !== 0).sort(byRenewedAt);
-  const autoRenewedToday = all.filter(m => renewedOnDate(m) && !isDirectApp(m) && Number(m.paidLast) === 0).sort(byRenewedAt);
+  const renewedToday = all.filter(m => renewedOnDate(m) && Number(m.paidLast) !== 0).sort(byRenewedAt);
+  const autoRenewedToday = all.filter(m => renewedOnDate(m) && Number(m.paidLast) === 0).sort(byRenewedAt);
 
   const { full, referral, revenue: renewalRevenue } = splitRenewals(renewedToday, config);
   // `add … app` joins paid the app price (₹149) to us, not the joining fee.

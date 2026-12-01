@@ -4,7 +4,7 @@ import path from 'path';
 import { daysFromToday, normalizePhone as normPhone, getReferralsInBillingPeriod, todayStr, friendlyDate, sleep, isTracker, pickVariant, resolveWhatsAppJid, lidFor } from './globalConfig.js';
 import { createMemberHandlers } from './handlers/memberHandlers.js';
 import { saveMemberContact, contactLabel } from './contacts.js';
-import { isDirectApp } from './appFlow.js';
+import { groupView } from './appFlow.js';
 import { createRenewalHandlers } from './handlers/renewalHandlers.js';
 import { createLookupHandlers } from './handlers/lookupHandlers.js';
 import { createReportHandlers } from './handlers/reportHandlers.js';
@@ -85,7 +85,7 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
   const lookupH = createLookupHandlers(store, config, log);
   // bot-nitin: reports cover the GROUP flow only — app numbers are in the EaseCab admin panel.
   // Same rule as the ledger: a row with APP_PAID_UNTIL is app track.
-  const reportStore = appSync ? { ...store, getAll: () => store.getAll().filter(m => !m.appPaidUntil || isDirectApp(m)), getActive: () => store.getActive().filter(m => !m.appPaidUntil || isDirectApp(m)) } : store;
+  const reportStore = appSync ? { ...store, getAll: () => groupView(store.getAll()), getActive: () => groupView(store.getActive()) } : store;
   const reportH = createReportHandlers(reportStore, config, botStartTime, log, ledger);
   // App-only bot (abhi): its money reports stay the app's.
   const appMoney = appH && config.groupTrack === false;
@@ -708,6 +708,7 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
           // on an app-track member it moves them back to the group flow (handleRenewed clears S).
           const ra = mergePhoneFromStart(args), rp = normPhone(ra[0] || '');
           if (appH && config.groupTrack === false) return `❌ Renewals come from the app now — nothing to mark by hand.\nCheck someone: platform ${rp || '[phone]'}`;
+          if (ra.slice(1).some(a => a.toLowerCase() === 'app') && !appSync) return '❌ renewed … app needs the app link — only on bot-nitin.';
           const before = store.findByPhone(rp)?.billingDate;
           const reply = await renewalH.handleRenewed(ra);
           const after = store.findByPhone(rp);
