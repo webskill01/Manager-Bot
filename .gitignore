@@ -106,3 +106,4 @@ bots/*/fresh-start.json
 bots/*/fresh-backup-*/
 # Forwarder routing: group ids (public repo)
 bots/*/forwarder.json
+forwarder-blocked.json

@@ -36,7 +36,7 @@ export function applyBranding(text, own = [], random = Math.random) {
 }
 
 const DEFAULTS = {
-  limits: { hourly: 200, daily: 2000 },
+  limits: { hourly: 100, daily: 1200 },   // per bot, per ride
   processingDelay: [2000, 7000],
   typing: { perChar: 4, min: 1000, max: 1800 },
   gap: { min: 800, max: 1500, weight: 0.65 },

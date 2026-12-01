@@ -4,7 +4,7 @@ import { toForwarderConfig } from '../scripts/import-forwarder.js';
 
 const g = (n) => `1000000000000000${n}@g.us`;
 
-test('multibot config → pipelines, cities renamed, sources own, starts disabled', () => {
+test('multibot config → pipelines, cities renamed, sources all, starts disabled', () => {
   const old = {
     brandingSuffixes: ['- 🚗 Forwarded Duty 🚗'],
     sourceGroupIds: [g(90)],
@@ -13,7 +13,7 @@ test('multibot config → pipelines, cities renamed, sources own, starts disable
   const c = toForwarderConfig(old, { paused: true, disabledTargets: [g(1)], alwaysOn: [] });
   assert.equal(c.mode, 'pipelines');
   assert.equal(c.enabled, false);
-  assert.equal(c.sources, 'own');
+  assert.equal(c.sources, 'all');
   assert.deepEqual(c.sourceGroupIds, [g(90)]);
   assert.deepEqual(c.pipelines[0].cityScope, ['Delhi', 'Gurugram', 'Hamirpur (HP)', 'Bilaspur (HP)', '*']);
   assert.equal(c.paused, true);
@@ -39,9 +39,7 @@ test('unknown shape is refused', () => {
   assert.throws(() => toForwarderConfig({ sourceGroupIds: [] }), /pipelines|cityTargetGroups/);
 });
 
-test('oracle configs keep oracle\'s 100/h, 2400/day cap; multibot uses the default', () => {
-  const oracle = toForwarderConfig({ freeCommonGroupId: g(10), paidCommonGroupId: [], cityTargetGroups: {} });
-  assert.deepEqual(oracle.limits, { hourly: 100, daily: 2400 });
-  const multi = toForwarderConfig({ pipelines: [] });
-  assert.equal(multi.limits, undefined);
+test('no per-format limits: every bot gets the 100/h, 1200/day default', () => {
+  assert.equal(toForwarderConfig({ freeCommonGroupId: g(10), paidCommonGroupId: [], cityTargetGroups: {} }).limits, undefined);
+  assert.equal(toForwarderConfig({ pipelines: [] }).limits, undefined);
 });

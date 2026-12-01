@@ -3,23 +3,24 @@
 //
 //   node scripts/import-forwarder.js <old-config.json> <bot> [old-runtime.json] [--force]
 //
-// Accepts a multibot config (pipelines) or an oracle-v2 config (cityTargetGroups). Keeps the
-// old sourceGroupIds so "sources": "own" matches today's volume, carries the runtime.json
-// controls over, renames cities to EaseCab canonical names, and always writes enabled:false.
+// Accepts a multibot config (pipelines) or an oracle-v2 config (cityTargetGroups). Writes
+// sources:"all" (every app ride, routed by city) and keeps the old sourceGroupIds for the
+// WhatsApp fallback; carries the runtime.json controls over, renames cities to EaseCab
+// canonical names, and always writes enabled:false.
 // Cutover flips that by hand, one number at a time.
 // Get the live configs read-only via ssh: the old panels edit them, so local copies go stale.
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { CITY_RENAMES } from '../core/forwarder/fallback.js';
 
-const RENAME = { gurgaon: 'Gurugram', hamirpur: 'Hamirpur (HP)', bilaspur: 'Bilaspur (HP)' };
-const rename = (c) => RENAME[String(c).trim().toLowerCase()] || c;
+const rename = (c) => CITY_RENAMES[String(c).trim().toLowerCase()] || c;
 
 export function toForwarderConfig(old, runtime = {}) {
   const base = {
     enabled: false,
-    sources: 'own',
+    sources: 'all',
     paused: runtime.paused === true,
     disabledTargets: runtime.disabledTargets || [],
     alwaysOn: runtime.alwaysOn || [],
@@ -32,8 +33,7 @@ export function toForwarderConfig(old, runtime = {}) {
     })) };
   }
   if (old.cityTargetGroups) {
-    // oracle-v2 GLOBAL_CONFIG.rateLimits; multibot's 200/2000 is the forwarder default.
-    return { ...base, mode: 'paths', limits: { hourly: 100, daily: 2400 },
+    return { ...base, mode: 'paths',
       freeCommonGroupId: old.freeCommonGroupId,
       paidCommonGroupId: [].concat(old.paidCommonGroupId || []),
       cityTargetGroups: Object.fromEntries(Object.entries(old.cityTargetGroups).map(([c, g]) => [rename(c), g])),

@@ -488,6 +488,8 @@ export async function startBot(config, log, authDir) {
       sock.ev.on('groups.update', (updates) => { for (const u of updates || []) groupMetaCache.delete(u?.id); });
       if (appGate) sock.ev.on('group.join-request', appGate.onJoinRequest);
       if (appIntake && !dmSocket) sock.ev.on('messages.upsert', appIntake.onUpsert);
+      // Ride forwarding's WhatsApp fallback (own source groups) — idle while the EaseCab stream is up.
+      sock.ev.on('messages.upsert', forwarder.onUpsert);
 
       const groupManager = createGroupManager(sock, config, log);
       commandParser = createCommandParser(store, groupManager, config, log, sock, BOT_START_TIME, trialEngine, removalEngine, ghostEngine, adminLids, reminderSender, getSock, dripEngine, ledger, deliveryTracker, appSync, appClient, fleet, groupScan, appMove, appGate, appIntake,

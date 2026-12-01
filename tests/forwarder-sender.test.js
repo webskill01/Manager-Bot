@@ -100,3 +100,14 @@ test('per-call limits override the default cap', async () => {
   const r = await sender.send(() => sock, [g(2)], 'b', 'L', [], { hourly: 1, daily: 10 });
   assert.equal(r.reason, 'rateLimit');
 });
+
+test('one ride to many groups counts as 1 toward the cap, not one per group', async () => {
+  const { sender } = make();
+  const sock = fakeSock();
+  const limits = { hourly: 2, daily: 10 };
+  await sender.send(() => sock, [g(1), g(2), g(3), g(4)], 'a', 'L', [], limits);
+  const second = await sender.send(() => sock, [g(1), g(2), g(3)], 'b', 'L', [], limits);
+  assert.equal(second.sent, 3, '7 messages sent, still only 2 rides');
+  const third = await sender.send(() => sock, [g(1)], 'c', 'L', [], limits);
+  assert.equal(third.reason, 'rateLimit');
+});
