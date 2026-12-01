@@ -5,27 +5,33 @@
     "120363406302662198@g.us",
     "120363408598698876@g.us"
   ],
-  "upiQrPath": "./qr-payment.jpg",
+  "upiQrPath": [
+    "./qr-1.jpg",
+    "./qr-2.jpg",
+    "./qr-3.jpg",
+    "./qr-4.jpg",
+    "./qr-5.jpg",
+    "./qr-6.jpg",
+    "./qr-7.jpg",
+    "./qr-8.jpg"
+  ],
   "split": {
     "shares": [
       {
-        "label": "Sachin",
+        "label": "Nitin",
         "percent": 50
       },
       {
-        "label": "Nitin",
-        "percent": 25
-      },
-      {
         "label": "Tanishq",
-        "percent": 25
+        "percent": 50
       }
     ]
   },
   "renewal": {
     "fullAmount": 100,
     "referralAmount": 100,
-    "billingCycleDays": 30
+    "billingCycleDays": 30,
+    "referrals": false
   },
   "joining": {
     "fee": 100
@@ -81,23 +87,25 @@
     "9877524103"
   ],
   "dripIds": [
-    "5932459548"
+    "5332135237"
   ],
   "reportIds": [
     "5332135237",
-    "7985971941",
-    "5932459548"
+    "7985971941"
   ],
   "drip": {
+    "mode": "auto",
+    "flex": true,
     "startHour": 9,
+    "softStartHour": 9,
     "endHour": 21,
-    "gapMinMs": 1080000,
-    "gapMaxMs": 1500000
+    "perHour": 3,
+    "gapFloorMs": 300000,
+    "firstDelayMaxMs": 900000
   },
   "allowedTelegramIds": [
     "5332135237",
-    "7985971941",
-    "5932459548"
+    "7985971941"
   ],
   "schedule": {
     "morningDigest": "0 6 * * *",
@@ -110,14 +118,9 @@
   },
   "messages": {
     "reminder": [
-      "SSA {name} Paaji ajj {date} nu tohada Malwa Travels group vich ik mahina pura hogya is mahine layi iste 100rs pay kardo ji 🙏",
-      "SSA {name} paaji aaj {date} nu tohada Malwa Travels Group vich ik mahina pura hogya iss mahine lyi iste 100/- pay krdo ji 🙏🏻",
-      "Sat Sri Akal {name} paaji 🙏\n{date} nu tohada Malwa Travels group vich ik mahina pura ho gya\nIss mahine lyi 100rs pay kardo ji"
-    ],
-    "referralReminder": [
-      "SSA {name} Paaji ajj {date} nu tohada Malwa Travels group vich ik mahina pura hogya tusi ik bnda add krwaya islayi iste 50rs pay kardo ji 🙏",
-      "SSA {name} paaji aaj {date} nu tohada Malwa Travels Group vich ik mahina pura hogya\nTusi ik banda add krwaya si, iss lyi sirf 50rs pay krdo ji 🙏🏻",
-      "Sat Sri Akal {name} paaji 🙏\n{date} nu Malwa Travels group vich tohada ik mahina pura ho gya\nIk banda add karan karke sirf 50rs pay kardo ji"
+      "SSA {name} Paaji ajj {date} nu tohada Malwa Travels group vich ik mahina pura hogya is mahine layi iste {fee}rs pay kardo ji 🙏",
+      "SSA {name} paaji aaj {date} nu tohada Malwa Travels Group vich ik mahina pura hogya iss mahine lyi iste {fee}/- pay krdo ji 🙏🏻",
+      "Sat Sri Akal {name} paaji 🙏\n{date} nu tohada Malwa Travels group vich ik mahina pura ho gya\nIss mahine lyi {fee}rs pay kardo ji"
     ],
     "overdue": [
       "Hanji paaji tuhada group vich ik mahina pura hogya ajj hi renew karke das deo 🚨🚨",
@@ -153,7 +156,12 @@
         "Hanji {name} paaji, app te renew hje baki aa ji\nMalwa Travels groups chalde rakhne ne ta ajj app te renew karo 🙏🏻",
         "SSA {name} paaji 🙏\nAjj aakhri din aa app te renew karan da\nKal groups cho naam hat jaana ji 🙏🏻"
       ]
-    }
+    },
+    "referralReminder": [
+      "SSA {name} Paaji ajj {date} nu tohada Malwa Travels group vich ik mahina pura hogya is mahine layi iste {fee}rs pay kardo ji 🙏",
+      "SSA {name} paaji aaj {date} nu tohada Malwa Travels Group vich ik mahina pura hogya iss mahine lyi iste {fee}/- pay krdo ji 🙏🏻",
+      "Sat Sri Akal {name} paaji 🙏\n{date} nu tohada Malwa Travels group vich ik mahina pura ho gya\nIss mahine lyi {fee}rs pay kardo ji"
+    ]
   },
   "profile": "full",
   "tracker": {
@@ -173,5 +181,8 @@
     "playStoreUrl": "https://play.google.com/store/apps/details?id=com.easecab.app",
     "cutover": null,
     "price": 149
-  }
+  },
+  "_disabledTelegramIds": [
+    "5932459548"
+  ]
 }

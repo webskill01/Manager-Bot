@@ -5,35 +5,41 @@
     "120363425055330318@g.us",
     "120363427834036398@g.us"
   ],
-  "upiQrPath": "./qr-payment.jpg",
+  "upiQrPath": [
+    "./qr-1.jpg",
+    "./qr-2.jpg",
+    "./qr-3.jpg",
+    "./qr-4.jpg",
+    "./qr-5.jpg",
+    "./qr-6.jpg",
+    "./qr-7.jpg",
+    "./qr-8.jpg"
+  ],
   "split": {
     "shares": [
       {
-        "label": "Sachin",
+        "label": "Nitin",
         "percent": 50
       },
       {
-        "label": "Nitin",
-        "percent": 25
-      },
-      {
         "label": "Tanishq",
-        "percent": 25
+        "percent": 50
       }
     ]
   },
   "renewal": {
-    "fullAmount": 100,
-    "referralAmount": 100,
-    "billingCycleDays": 30
+    "fullAmount": 99,
+    "referralAmount": 99,
+    "billingCycleDays": 30,
+    "referrals": false
   },
   "joining": {
-    "fee": 100
+    "fee": 99
   },
   "overdue": {
-    "autoReminderDays": 3,
-    "finalReminderDays": 4,
-    "consolidatedListDays": 5
+    "autoReminderDays": 5,
+    "finalReminderDays": 6,
+    "consolidatedListDays": 7
   },
   "rateLimits": {
     "memberToMemberGapMinMs": 7000,
@@ -80,23 +86,25 @@
     "9914623976"
   ],
   "dripIds": [
-    "5932459548"
+    "5332135237"
   ],
   "reportIds": [
     "5332135237",
-    "7985971941",
-    "5932459548"
+    "7985971941"
   ],
   "drip": {
+    "mode": "auto",
+    "flex": true,
     "startHour": 9,
+    "softStartHour": 9,
     "endHour": 21,
-    "gapMinMs": 1080000,
-    "gapMaxMs": 1500000
+    "perHour": 3,
+    "gapFloorMs": 300000,
+    "firstDelayMaxMs": 900000
   },
   "allowedTelegramIds": [
     "5332135237",
-    "7985971941",
-    "5932459548"
+    "7985971941"
   ],
   "schedule": {
     "morningDigest": "0 6 * * *",
@@ -109,20 +117,12 @@
   },
   "messages": {
     "reminder": [
-      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai, apka Mahadev Travels paid group ka monthly plan {date} ko complete ho gya hai\n\nkindly ₹100 ka payment renew kar dena, taaki aapko bina break ke duties milti rahe \n\nPayment ke baad ek screenshot share kar dena \n\nThank you bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\nNamaste {name} bhai 🙏\n{date} ko aapka Mahadev Travels paid group ka mahina pura ho gya hai\n\nkindly ₹100 renew kar dena, taaki duties bina rukavat ke milti rahe\n\nPayment ke baad screenshot bhej dena \n\nDhanyavaad bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai 🙏\nAapka monthly plan {date} ko poora ho chuka hai\n\nkindly ₹100 ka payment kar dena, taaki duties chalti rahe\n\nPayment ke baad ek screenshot share kar dena \n\nThank you bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai 🙏\nAapka monthly plan aaj {date} ko complete ho gaya hai\n\n₹100 ka payment karke renew karlo ji , taaki aapko bina break ke duties milti rahe \n\nPayment ke baad screenshot share kar dena \n\nThank you bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai, aapka monthly plan aaj {date} ko complete ho gaya hai\n\n₹100 ka payment karke renew karlo ji, taaki duties bina break ke milti rahe\n\nPayment ke baad screenshot share kar dena\n\nThank you bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\nNamaste {name} bhai 🙏\nAaj {date} ko aapka monthly plan complete ho gaya hai\n\n₹100 pay karke renew karlo ji, taaki aapki duties chalti rahe\n\nPayment ke baad screenshot bhej dena\n\nThank you bhai"
-    ],
-    "referralReminder": [
-      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai, apka Mahadev Travels paid group ka monthly plan {date} ko complete ho gya hai\n\nkindly ₹100 ka payment renew kar dena, taaki aapko bina break ke duties milti rahe \n\nPayment ke baad ek screenshot share kar dena \n\nThank you bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\nNamaste {name} bhai 🙏\n{date} ko aapka Mahadev Travels paid group ka mahina pura ho gya hai\n\nkindly ₹100 renew kar dena, taaki duties bina rukavat ke milti rahe\n\nPayment ke baad screenshot bhej dena \n\nDhanyavaad bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai 🙏\nAapka monthly plan {date} ko poora ho chuka hai\n\nkindly ₹100 ka payment kar dena, taaki duties chalti rahe\n\nPayment ke baad ek screenshot share kar dena \n\nThank you bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai 🙏\nAapka monthly plan aaj {date} ko complete ho gaya hai\n\n₹100 ka payment karke renew karlo ji , taaki aapko bina break ke duties milti rahe \n\nPayment ke baad screenshot share kar dena \n\nThank you bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai, aapka monthly plan aaj {date} ko complete ho gaya hai\n\n₹100 ka payment karke renew karlo ji, taaki duties bina break ke milti rahe\n\nPayment ke baad screenshot share kar dena\n\nThank you bhai",
-      "🕉️*HAR HAR MAHADEV*🕉️\n\nNamaste {name} bhai 🙏\nAaj {date} ko aapka monthly plan complete ho gaya hai\n\n₹100 pay karke renew karlo ji, taaki aapki duties chalti rahe\n\nPayment ke baad screenshot bhej dena\n\nThank you bhai"
+      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai, apka Mahadev Travels paid group ka monthly plan {date} ko complete ho gya hai\n\nkindly ₹{fee} ka payment renew kar dena, taaki aapko bina break ke duties milti rahe \n\nPayment ke baad ek screenshot share kar dena \n\nThank you bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\nNamaste {name} bhai 🙏\n{date} ko aapka Mahadev Travels paid group ka mahina pura ho gya hai\n\nkindly ₹{fee} renew kar dena, taaki duties bina rukavat ke milti rahe\n\nPayment ke baad screenshot bhej dena \n\nDhanyavaad bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai 🙏\nAapka monthly plan {date} ko poora ho chuka hai\n\nkindly ₹{fee} ka payment kar dena, taaki duties chalti rahe\n\nPayment ke baad ek screenshot share kar dena \n\nThank you bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai 🙏\nAapka monthly plan aaj {date} ko complete ho gaya hai\n\n₹{fee} ka payment karke renew karlo ji , taaki aapko bina break ke duties milti rahe \n\nPayment ke baad screenshot share kar dena \n\nThank you bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai, aapka monthly plan aaj {date} ko complete ho gaya hai\n\n₹{fee} ka payment karke renew karlo ji, taaki duties bina break ke milti rahe\n\nPayment ke baad screenshot share kar dena\n\nThank you bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\nNamaste {name} bhai 🙏\nAaj {date} ko aapka monthly plan complete ho gaya hai\n\n₹{fee} pay karke renew karlo ji, taaki aapki duties chalti rahe\n\nPayment ke baad screenshot bhej dena\n\nThank you bhai"
     ],
     "overdue": [
       "Hlo {name} Sir, aaj last date hai repay krne ki. \n\nUpar diye QR par pay krke screenshot bhej do",
@@ -159,7 +159,15 @@
         "🕉️*HAR HAR MAHADEV*🕉️\n\nNamaste {name} bhai 🙏\nApp par renew abhi baaki hai\n\nMahadev Travels groups ke liye aaj hi app par renew karo",
         "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai, aaj aakhri din hai app par renew ka\n\nKal groups se naam hat jayega 🙏"
       ]
-    }
+    },
+    "referralReminder": [
+      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai, apka Mahadev Travels paid group ka monthly plan {date} ko complete ho gya hai\n\nkindly ₹{fee} ka payment renew kar dena, taaki aapko bina break ke duties milti rahe \n\nPayment ke baad ek screenshot share kar dena \n\nThank you bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\nNamaste {name} bhai 🙏\n{date} ko aapka Mahadev Travels paid group ka mahina pura ho gya hai\n\nkindly ₹{fee} renew kar dena, taaki duties bina rukavat ke milti rahe\n\nPayment ke baad screenshot bhej dena \n\nDhanyavaad bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai 🙏\nAapka monthly plan {date} ko poora ho chuka hai\n\nkindly ₹{fee} ka payment kar dena, taaki duties chalti rahe\n\nPayment ke baad ek screenshot share kar dena \n\nThank you bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai 🙏\nAapka monthly plan aaj {date} ko complete ho gaya hai\n\n₹{fee} ka payment karke renew karlo ji , taaki aapko bina break ke duties milti rahe \n\nPayment ke baad screenshot share kar dena \n\nThank you bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\n{name} bhai, aapka monthly plan aaj {date} ko complete ho gaya hai\n\n₹{fee} ka payment karke renew karlo ji, taaki duties bina break ke milti rahe\n\nPayment ke baad screenshot share kar dena\n\nThank you bhai",
+      "🕉️*HAR HAR MAHADEV*🕉️\n\nNamaste {name} bhai 🙏\nAaj {date} ko aapka monthly plan complete ho gaya hai\n\n₹{fee} pay karke renew karlo ji, taaki aapki duties chalti rahe\n\nPayment ke baad screenshot bhej dena\n\nThank you bhai"
+    ]
   },
   "profile": "full",
   "tracker": {
@@ -179,5 +187,8 @@
     "playStoreUrl": "https://play.google.com/store/apps/details?id=com.easecab.app",
     "cutover": null,
     "price": 149
-  }
+  },
+  "_disabledTelegramIds": [
+    "5932459548"
+  ]
 }

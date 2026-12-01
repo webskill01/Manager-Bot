@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { planQueue } from '../scripts/reminder-queue.js';
+
+const m = (rowIndex, phone, status, billingDate, extra = {}) =>
+  ({ rowIndex, phone, status, billingDate, name: phone, lastRenewed: '', joinDate: '01-01-2026', ...extra });
+
+test('reminder queue: order, per-day dates, who is left alone', () => {
+  const rows = [
+    m(2, 'a', 'ACTIVE', '20-12-2026'),                                  // stale future date → queued
+    m(3, 'b', 'ACTIVE', '20-12-2026', { lastRenewed: '20-11-2026 11:47' }), // really paid → kept
+    m(10, 'h', 'ACTIVE', '20-12-2026', { appPaidUntil: '20-12-2026' }), // app track → left
+    m(4, 'c', 'SKIPPED', '01-11-2026'),
+    m(5, 'd', 'REMOVED', '01-10-2026'),
+    m(6, 'e', 'REMOVED', '01-10-2026'), m(7, 'e', 'ACTIVE', '25-11-2026'), // latest row wins
+    m(8, 'f', 'ACTIVE', '25-11-2026'),                                  // not in groups → left
+    m(9, 'g', 'ACTIVE', '10-11-2026'),
+  ];
+  const inG = new Set(['a', 'b', 'c', 'd', 'e', 'g', 'h']);
+  const plan = planQueue(rows, inG, { from: '02-12-2026', per: 2, today: '01-12-2026' });
+  assert.deepEqual(plan.map(p => p.member.phone), ['g', 'e', 'a', 'd', 'c']);
+  assert.deepEqual(plan.map(p => p.billingDate), ['02-12-2026', '02-12-2026', '03-12-2026', '03-12-2026', '04-12-2026']);
+  assert.ok(plan.every(p => p.status === 'ACTIVE'));
+  assert.equal(plan.find(p => p.member.phone === 'd').was, 'REMOVED');
+});
