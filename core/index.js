@@ -4,6 +4,7 @@ import {
   useMultiFileAuthState,
   makeCacheableSignalKeyStore,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   Browsers,
 } from '@whiskeysockets/baileys';
 
@@ -444,7 +445,10 @@ export async function startBot(config, log, authDir) {
         registeredAtLoad = !!state.creds?.me;
       }
 
-      const { version } = await fetchLatestBaileysVersion();
+      // Live WA Web revision: the Baileys repo number lags, and WhatsApp answers a stale one
+      // with 405 on every connect (all bots, 01-12-2026). Repo number only as fallback.
+      const web = await fetchLatestWaWebVersion();
+      const { version } = web.isLatest ? web : await fetchLatestBaileysVersion();
       log.info(`📦 Baileys version: ${version.join('.')}`);
 
       const baileysLogger = pino({ level: 'silent' });

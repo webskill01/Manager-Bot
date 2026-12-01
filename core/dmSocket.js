@@ -3,7 +3,7 @@ import path from 'node:path';
 import pino from 'pino';
 import {
   makeWASocket, DisconnectReason, useMultiFileAuthState, makeCacheableSignalKeyStore,
-  fetchLatestBaileysVersion, Browsers,
+  fetchLatestBaileysVersion, fetchLatestWaWebVersion, Browsers,
 } from '@whiskeysockets/baileys';
 import { markLinkedAt, inWarmup } from './warmup.js';
 import { createDeliveryTracker } from './deliveryTracker.js';
@@ -34,7 +34,8 @@ export function createDmSocket({ config, log }) {
     try {
       const { state, saveCreds } = await useMultiFileAuthState(authDir);
       const fresh = !state.creds?.me;   // QR links never set `registered` in Baileys 7
-      const { version } = await fetchLatestBaileysVersion();
+      const web = await fetchLatestWaWebVersion();   // see core/index.js: stale version → 405
+      const { version } = web.isLatest ? web : await fetchLatestBaileysVersion();
       const logger = pino({ level: 'silent' });
       sock = makeWASocket({
         version, logger,
