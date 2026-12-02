@@ -1,5 +1,6 @@
 {
   "botName": "bot-nitin",
+  "contactDayTag": "D",
   "transport": "dual",
   "dripIds": [
     "5332135237"

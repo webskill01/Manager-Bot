@@ -100,7 +100,7 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
   async function contactFor(phone) {
     const m = store.findByPhone(phone);
     if (!m || tracker || config.transport === 'telegram') return '';
-    const note = await saveMemberContact((addSide?.getSock || getSock)?.(), m, log);
+    const note = await saveMemberContact((addSide?.getSock || getSock)?.(), m, log, config.contactDayTag);
     if (m.appPaidUntil && note.startsWith('\n📇')) appIntake?.remember?.(phone, m.name, contactLabel(m.name, m.billingDate, true));
     return note;
   }

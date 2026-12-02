@@ -3,8 +3,10 @@ import { randomBetween } from './globalConfig.js';
 // WhatsApp contact names the bots save, so the operator sees at a glance who is what:
 //   group member  → "Name - DD"     (DD = billing day)
 //   app payer     → "Name - DD EC"  (DD = app plan end day; EC only for app payers)
-export function contactLabel(name, billingDate, app = false, tag = '') {
+//   dayTag (config.contactDayTag, bot-nitin "D") → group member "Name - 2 D", the operator's own style
+export function contactLabel(name, billingDate, app = false, tag = '', dayTag = '') {
   const day = String(billingDate || '').slice(0, 2);
+  if (!app && dayTag) return `${String(name || '').trim()} - ${Number(day)} ${dayTag}`;
   return `${String(name || '').trim()} - ${day}${app ? ' EC' : ''}${app && tag ? ` ${tag}` : ''}`;
 }
 
@@ -24,9 +26,9 @@ export async function writeContact(sock, phone, fullName) {
 }
 
 // One member's contact from their sheet row → the Telegram line to append to a reply.
-export async function saveMemberContact(sock, member, log) {
+export async function saveMemberContact(sock, member, log, dayTag = '') {
   if (!member?.phone || !member.billingDate || !String(member.name || '').trim()) return ''; // blank name would save "- DD"
-  const label = contactLabel(member.name, member.billingDate, !!member.appPaidUntil);
+  const label = contactLabel(member.name, member.billingDate, !!member.appPaidUntil, '', dayTag);
   try {
     await saveContact(sock, member.phone, label);
     log?.info?.(`📇 Contact ${member.phone} → "${label}"`);
