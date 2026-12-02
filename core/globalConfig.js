@@ -105,6 +105,8 @@ export function loadConfig(botDir) {
     ['paidGroups',  null,           'config.json'],
   ];
   for (const [field, envVar, source] of required) {
+    // A tracker bot (bot-myduty) can boot with no groups yet: link first, then add the ids.
+    if (field === 'paidGroups' && config.profile === 'tracker' && Array.isArray(config.paidGroups)) continue;
     if (!config[field] || (Array.isArray(config[field]) && config[field].length === 0)) {
       const where = envVar
         ? `set ${envVar} in ${path.join(botDir, '.env')}\n` +
@@ -115,7 +117,7 @@ export function loadConfig(botDir) {
     }
   }
 
-  if (config.paidGroups.length === 0) {
+  if (config.paidGroups.length === 0 && config.profile !== 'tracker') {
     throw new Error('paidGroups must not be empty');
   }
 

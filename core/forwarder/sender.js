@@ -16,6 +16,10 @@ export const KNOWN_BRANDINGS = Object.freeze([
   '- ⭐ Forwarded Duty ⭐', '- ⭐ Duty Forwarded ⭐', '- ⭐ Forwarded ਡਿਊਟੀ ⭐',
   '- 📍 Forwarded Duty 📍', '- 📍 Duty Forwarded 📍', '- 📍 Forwarded ਡਿਊਟੀ 📍',
   '- 🚙 Forwarded Duty 🚙', '- 🚙 Duty Forwarded 🚙', '- 🚙 Forwarded ਡਿਊਟੀ 🚙',
+  // bot-myduty (02-12-2026). Must also be in EaseCab admin → Bot filters → branding.
+  '- 🚕 *MyDuty* 🚕', '- 📲 _via MyDuty_', '- 🔔 *MyDuty* · Forwarded Duty 🔔',
+  '- 🚖 _MyDuty Forward_ 🚖', '- `MyDuty` 🚗', '- 📍 *MyDuty* Duty Alert 📍',
+  '- ⭐ _Shared by MyDuty_ ⭐', '- 🚙 *MyDuty* ਡਿਊਟੀ 🚙',
 ]);
 
 export function stripBranding(text, variants = KNOWN_BRANDINGS) {

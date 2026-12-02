@@ -1,0 +1,60 @@
+{
+  "_comment": "Free My Duty groups: ride forwarder + group ops only. Tracker profile = no crons, no reminders, no drip. No app sync (no APP_SYNC_URL in .env). Fill paidGroups with the My Duty group ids after linking (groups command).",
+  "botName": "bot-myduty",
+  "transport": "dual",
+  "profile": "tracker",
+  "paidGroups": [],
+  "groupNames": [
+    "My Duty"
+  ],
+  "allowedNumbers": [
+    "6283380110",
+    "9914623976"
+  ],
+  "allowedTelegramIds": [
+    "5332135237",
+    "7985971941"
+  ],
+  "reportIds": [
+    "5332135237",
+    "7985971941"
+  ],
+  "dripIds": [
+    "5332135237"
+  ],
+  "renewal": {
+    "fullAmount": 0,
+    "referralAmount": 0,
+    "billingCycleDays": 30,
+    "referrals": false
+  },
+  "joining": {
+    "fee": 0
+  },
+  "overdue": {
+    "autoReminderDays": 5,
+    "finalReminderDays": 6,
+    "consolidatedListDays": 7
+  },
+  "rateLimits": {
+    "memberToMemberGapMinMs": 7000,
+    "memberToMemberGapMaxMs": 10000,
+    "dmReminderGapMinMs": 300000,
+    "dmReminderGapMaxMs": 900000,
+    "groupOpGapMinMs": 8000,
+    "groupOpGapMaxMs": 12000,
+    "batchCooldownMs": 300000,
+    "batchSize": 20,
+    "secondBatchDelayMs": 3600000,
+    "circuitBreakerThreshold": 10,
+    "circuitBreakerCooldownMs": 60000
+  },
+  "schedule": {
+    "timezone": "Asia/Kolkata",
+    "jitterMaxMinutes": 20
+  },
+  "tracker": {
+    "callAfterDays": 30,
+    "followUpDays": 3
+  }
+}
