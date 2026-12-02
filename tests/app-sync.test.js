@@ -31,14 +31,15 @@ test('planSync: pending and removed rows activate; expired/cancelled subs and pa
     { phone: '9000000006', status: 'ACTIVE', appPaidUntil: '' },
     { phone: '9000000007', status: 'ACTIVE', appPaidUntil: '' },
     { phone: '9000000008', status: 'SKIPPED', appPaidUntil: '' },
+    { phone: '9000000009', status: 'MOVED', appPaidUntil: '' },
   ];
   const plan = planSync(members, [
     row('9000000004', 30), row('9000000005', 30),
-    row('9000000006', 30, { status: 'expired' }), row('9000000007', -1), row('9000000008', 30),
+    row('9000000006', 30, { status: 'expired' }), row('9000000007', -1), row('9000000008', 30), row('9000000009', 30),
   ]);
-  assert.deepStrictEqual(plan.activate.map(e => e.member.phone), ['9000000004', '9000000005']);
+  assert.deepStrictEqual(plan.activate.map(e => e.member.phone), ['9000000004', '9000000005', '9000000008'], 'paying on the app un-skips');
   assert.deepStrictEqual(plan.renew, []);
-  assert.deepStrictEqual(plan.quiet.map(e => e.member.phone), ['9000000008'], 'other statuses only get column S');
+  assert.deepStrictEqual(plan.quiet.map(e => e.member.phone), ['9000000009'], 'MOVED (and tracker statuses) only get column S');
 });
 
 test('updatesFor: billing date = app expiry, column S set, renewals counted only on renew', () => {

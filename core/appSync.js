@@ -22,10 +22,10 @@ export function appDate(iso) {
 }
 
 // Pure: which sheet rows a set of app memberships changes.
-//   activate — PENDING_APP or REMOVED rows that now have a live app subscription: they need
-//              group links, so the operator is told and handed them.
+//   activate — PENDING_APP, REMOVED or SKIPPED rows that now have a live app subscription:
+//              they need group links, so the operator is told and handed them.
 //   renew    — ACTIVE rows whose app expiry moved past the APP_PAID_UNTIL on file.
-// Rows on other statuses (SKIPPED, tracker NEW/CALLED) are the operator's decision; the
+// Rows on other statuses (MOVED, tracker NEW/CALLED) are the operator's decision; the
 // sheet value is still updated so `platform` shows the truth, but nobody is pinged.
 export function planSync(members, appRows, nowIso = new Date().toISOString()) {
   const byPhone = new Map(appRows.map(r => [r.phone, r]));
@@ -37,7 +37,9 @@ export function planSync(members, appRows, nowIso = new Date().toISOString()) {
     const known = parseDate(m.appPaidUntil);
     if (known && parseDate(until) <= known) continue;
     const entry = { member: m, until, amount: r.lastAmount ?? 0, first: !m.appPaidUntil };
-    if (m.status === APP_STATUS_PENDING || m.status === 'REMOVED') activate.push(entry);
+    // SKIPPED too: paying on the app overrides a skip (operator, 02-12-2026). MOVED never —
+    // another bot owns that person now.
+    if (m.status === APP_STATUS_PENDING || m.status === 'REMOVED' || m.status === 'SKIPPED') activate.push(entry);
     else if (m.status === 'ACTIVE') renew.push(entry);
     else quiet.push(entry);
   }
@@ -135,7 +137,7 @@ export function createAppSync({ config, log, store, client, notify, linksFor, on
   async function activationText({ member, until }) {
     // Removed and back: WhatsApp blocks their link and request, so an admin adds them by hand.
     if (member.status === 'REMOVED') return `🔁 Renewed on the app — ${member.name} (${member.phone}), was removed earlier. Active till ${friendlyDate(until)}.\n🚫 Can't rejoin by link or request.\n➕ Add ${member.phone} to the app group directly from your phone.`;
-    const head = `🎉 Paid on the app — ${member.name} (${member.phone}), new member. Active till ${friendlyDate(until)}.`;
+    const head = `🎉 Paid on the app — ${member.name} (${member.phone}), ${member.status === 'SKIPPED' ? 'was SKIPPED, now ACTIVE' : 'new member'}. Active till ${friendlyDate(until)}.`;
     try { return `${head}\n\n${await linksFor(member.phone)}`; }
     catch (err) { return `${head}\nSend the group links: sendlinks ${member.phone}`; }
   }
