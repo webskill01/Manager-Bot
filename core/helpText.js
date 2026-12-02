@@ -236,6 +236,7 @@ Example: R1 R2 S3
 • appclean [go] — list app-group members not on the app; go removes them, paced
 • intake [phone] [name] — one per line: people who sent the join template earlier → sheet + EC contact
 • intake appgroup — one-off: everyone in the app group who is on a sheet → contact + sheet row (background)
+• intake resave — one-off: write every intake contact again with its LID (fixes unnamed chats)
 • intake retag — rename saved contacts from the sheet names + tags (ST = only on abhi, MT = only on sachin), shows the count
 
 🔁 TRIAL GROUP

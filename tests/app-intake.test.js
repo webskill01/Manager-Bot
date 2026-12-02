@@ -147,3 +147,33 @@ test('applink saves the contact on the WhatsApp number when the app number is pa
   assert.match(notes[0], /Tejpal \(9814918249\)/);
   assert.equal(intake.appPhoneOf('7710121213'), '9814918249');
 });
+
+test('intake resave: every saved contact written again with its LID', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { createAppIntake } = await import('../core/appIntake.js');
+  const botDir = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-'));
+  fs.writeFileSync(path.join(botDir, 'app-intake.json'), JSON.stringify({ contacts: { 9000000001: { appPhone: '9000000001', saved: 'Grd - 25 EC' } } }));
+  const writes = [];
+  const sock = {
+    signalRepository: { lidMapping: { getLIDForPN: async () => '555:3@lid' } },
+    addOrEditContact: async (jid, c) => { writes.push([jid, c.fullName, c.lidJid]); },
+  };
+  const intake = createAppIntake({
+    config: { botDir, botName: 'bot-nitin' }, log: { warn() {}, info() {} }, getSock: () => sock,
+    appSync: {}, fleet: null, store: null, notify: async () => {},
+  });
+  assert.match(await intake.manual('resave'), /^▶️ Re-saving 1 contact/);
+  await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual(writes, [['919000000001@s.whatsapp.net', 'Grd - 25 EC', '555@lid']]);
+});
+
+test('a DM that is not the template is logged, not answered', async () => {
+  const { createAppIntake } = await import('../core/appIntake.js');
+  const lines = [];
+  const intake = createAppIntake({
+    config: { botDir: '.', botName: 'bot-nitin' }, log: { warn() {}, info: (l) => lines.push(l) }, getSock: () => null,
+    appSync: {}, fleet: null, store: null, notify: async () => {},
+  });
+  await intake.handle({ key: { remoteJid: '1@lid' }, pushName: 'Rajdeep', message: { imageMessage: {} } });
+  assert.match(lines[0], /DM not a template — Rajdeep 1@lid: imageMessage/);
+});

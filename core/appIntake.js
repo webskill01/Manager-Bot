@@ -78,7 +78,12 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
   async function handle(msg) {
     if (msg?.key?.fromMe || !String(msg?.key?.remoteJid || '').match(/@(s\.whatsapp\.net|lid)$/)) return;
     const tpl = parseTemplate(textOf(msg));
-    if (!tpl) return;
+    if (!tpl) {
+      // Not a template: one line, so a "sent it but got no reply" can be traced (wrong format, a photo…).
+      const kind = textOf(msg) ? `"${textOf(msg).replace(/\s+/g, ' ').slice(0, 80)}"` : Object.keys(msg.message || {})[0] || 'empty';
+      log.info(`💬 DM not a template — ${msg.pushName || ''} ${msg.key.remoteJid}: ${kind}`);
+      return;
+    }
     const sender = phoneOfJid(msg.key.remoteJid) || phoneOfJid(msg.key.remoteJidAlt) || phoneOfJid(msg.key.senderPn);
     const st = load();
     // Who has DMed the template (app number + sender): the app gate approves only these.
@@ -230,11 +235,35 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
     return `▶️ Intake for ${phones.length} app payer(s) (app group + sheet) started, 3–8 s apart (~${Math.ceil(phones.length * 6 / 60)} min). Summary on Telegram at the end.`;
   }
 
+  // `intake resave` — one-off: write every intaken contact again, now with its LID (contacts
+  // saved before 02-12-2026 went on the number only, so LID chats stayed unnamed). 3–8 s apart.
+  let resaving = false;
+  function resave() {
+    if (resaving) return 'ℹ️ Already running — the summary comes on Telegram when it ends.';
+    const sock = getSock();
+    if (!sock) return '⚠️ DM socket down — try again later.';
+    const list = Object.entries(load().contacts);
+    resaving = true;
+    (async () => {
+      const failed = [];
+      for (const [sender, c] of list) {
+        try { await saveContact(getSock() || sock, sender, c.saved); }
+        catch (err) { failed.push(`${sender}: ${err.message}`); }
+        await new Promise(r => setTimeout(r, randomBetween(3000, 8000)));
+      }
+      resaving = false;
+      await notify(`📇 *Contacts re-saved* — ${list.length - failed.length}/${list.length}` +
+        (failed.length ? `\n⚠️ ${failed.length} failed:\n${failed.slice(0, 30).join('\n')}` : ''));
+    })().catch(err => { resaving = false; log.warn(`⚠️  Intake resave: ${err.message}`); });
+    return `▶️ Re-saving ${list.length} contact(s) with their LID, 3–8 s apart (~${Math.ceil(list.length * 5.5 / 60)} min). Summary on Telegram at the end.`;
+  }
+
   // `intake` — people whose template came before the listener: one per line, "phone [name]".
   // Same steps as a template, minus the reply (you already answered them). 3–8 s apart.
   async function manual(text) {
     if (/^\s*retag\s*$/i.test(text)) return retag();
     if (/^\s*appgroup\s*$/i.test(text)) return backfill();
+    if (/^\s*resave\s*$/i.test(text)) return resave();
     const people = String(text || '').split('\n')
       .map(l => l.trim().match(/^(\+?[\d][\d\s-]{8,}?\d)(?:\s+(.+))?$/))
       .filter(Boolean)
