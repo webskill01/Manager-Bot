@@ -1,5 +1,5 @@
 {
-  "_comment": "Not read while start.js runs forward-only (core/forwardOnly.js). Kept for when the bot gets group ops: point start.js back at core/index.js, add SHEET_ID etc.",
+  "_comment": "Forward-only (core/forwardOnly.js) reads only allowedNumbers and dutyActivity here (group id: DUTY_GROUP_ID in .env). The rest is kept for when the bot gets group ops: point start.js back at core/index.js, add SHEET_ID etc.",
   "botName": "bot-myduty",
   "transport": "dual",
   "profile": "tracker",
@@ -56,5 +56,10 @@
   "tracker": {
     "callAfterDays": 30,
     "followUpDays": 3
+  },
+  "dutyActivity": {
+    "days": 7,
+    "warningsPerDay": 5,
+    "maxRemovalsPerDay": 25
   }
 }

@@ -14,6 +14,7 @@ import pino from 'pino';
 import { createForwarder } from './forwarder/index.js';
 import { markLinkedAt, inWarmup } from './warmup.js';
 import { mountAdmin } from './adminApi.js';
+import { createDutyActivity } from './dutyActivity.js';
 
 export async function startForwardOnly({ botDir, authDir, log, warmupHours = 72 }) {
   let sock = null, latestQR = null, qrAt = 0, attempts = 0, loggedOut = false, timer = null;
@@ -22,6 +23,13 @@ export async function startForwardOnly({ botDir, authDir, log, warmupHours = 72 
   const getSock = () => sock;
   const warmingUp = () => inWarmup(authDir, warmupHours);
   const forwarder = createForwarder({ botDir, log, getSock, warmingUp });
+  // config.json `dutyActivity` { days, warningsPerDay, maxRemovalsPerDay, warningText } +
+  // DUTY_GROUP_ID in .env (public repo: ids stay out of git). Either missing → off.
+  let botCfg = {};
+  try { botCfg = JSON.parse(fs.readFileSync(path.join(botDir, 'config.json'), 'utf8')); } catch { /* none */ }
+  const activity = botCfg.dutyActivity && process.env.DUTY_GROUP_ID
+    ? createDutyActivity({ botDir, settings: { ...botCfg.dutyActivity, groupId: process.env.DUTY_GROUP_ID }, getSock, log, warmingUp, exempt: botCfg.allowedNumbers || [] })
+    : null;
 
   async function connect() {
     if (!auth) auth = await useMultiFileAuthState(authDir);
@@ -41,6 +49,7 @@ export async function startForwardOnly({ botDir, authDir, log, warmupHours = 72 
       await saveCreds();
     });
     s.ev.on('messages.upsert', forwarder.onUpsert);
+    if (activity) s.ev.on('messages.upsert', activity.onUpsert);
     s.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
       if (s !== sock) return;   // an old socket replaced by a panel reconnect/reset
       if (qr) { latestQR = qr; qrAt = Date.now(); log.info(`📱 QR ready — open http://<server>:${process.env.STATS_PORT}/qr and scan`); }
@@ -48,6 +57,7 @@ export async function startForwardOnly({ botDir, authDir, log, warmupHours = 72 
         latestQR = null; attempts = 0; loggedOut = false;
         log.info(`✅ CONNECTED — forward-only${warmingUp() ? ' (🐣 warm-up: forwarding paused)' : ''}`);
         forwarder.start();
+        activity?.start();
         // Group ids for forwarder.json: one read per connect, written next to it.
         try {
           const groups = Object.values(await s.groupFetchAllParticipating()).map(g => ({ id: g.id, name: g.subject }));
@@ -136,7 +146,7 @@ export async function startForwardOnly({ botDir, authDir, log, warmupHours = 72 
   app.get(['/', '/health'], (_, res) => res.json(health()));
   app.listen(Number(process.env.STATS_PORT) || 3014, '0.0.0.0');
 
-  function stop() { forwarder.stop(); sock?.end?.(); process.exit(0); }
+  function stop() { forwarder.stop(); activity?.stop(); sock?.end?.(); process.exit(0); }
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
   await connect();

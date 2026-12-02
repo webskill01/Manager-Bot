@@ -24,6 +24,8 @@ const KEYWORDS = ['need', 'tu', 'pickup', 'pik', 'pick', 'urgent', 'carrier', 't
 const ALL_CITIES = [...new Set(Object.values(CITY_ALIASES))];
 
 const EMPTY = { rideKeywords: KEYWORDS, ignoreKeywords: [], blockedPhoneNumbers: [], blockedSenders: [], mutedPickups: [] };
+// A member's post that reads as a duty: ride words + a phone number (bot-myduty activity rule).
+export const isDutyPost = (text) => !!text?.trim() && isRideMessage(text, EMPTY) && hasPhoneNumber(text);
 const last10 = (s) => String(s || '').split('@')[0].split(':')[0].replace(/\D/g, '').slice(-10);
 
 // forwarder-blocked.json (repo root, gitignored: phone numbers) = a copy of EaseCab's
