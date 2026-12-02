@@ -40,6 +40,8 @@ export function applyBranding(text, own = [], random = Math.random) {
   return `${base}\n\n${own[Math.floor(random() * own.length)]}`;
 }
 
+const PACE_BURST = 20;   // rides allowed back to back after a quiet spell
+
 const DEFAULTS = {
   limits: { hourly: 100, daily: 1200 },   // per bot, per ride
   processingDelay: [2000, 7000],
@@ -56,6 +58,7 @@ export function createSender({
 } = {}) {
   const c = { ...DEFAULTS, ...opts };
   const sent = { hourly: [], daily: [] };
+  const pace = { tokens: PACE_BURST, at: now() };
   const lastSend = new Map();
   const perTarget = new Map();   // jid → messages sent since start (panel stats)
   const breaker = { failures: 0, open: false };
@@ -65,9 +68,17 @@ export function createSender({
     const t = now();
     sent.hourly = sent.hourly.filter((x) => t - x < 3_600_000);
     sent.daily = sent.daily.filter((x) => t - x < 86_400_000);
-    if (sent.hourly.length >= limits.hourly || sent.daily.length >= limits.daily) return true;
+    if (sent.hourly.length >= limits.hourly || sent.daily.length >= limits.daily) return 'rateLimit';
+    // Pacing: a token bucket refilled at (daily - burst) per 24h, so no 24h window can reach
+    // the daily cap and the bot never goes silent for hours. Busy hours lose the extra
+    // rides instead; a short burst still gets through after a quiet spell.
+    const burst = Math.max(1, Math.min(PACE_BURST, limits.hourly, limits.daily - 1));
+    pace.tokens = Math.min(burst, pace.tokens + (t - pace.at) * (limits.daily - burst) / 86_400_000);
+    pace.at = t;
+    if (pace.tokens < 1) return 'pace';
+    pace.tokens--;
     sent.hourly.push(t); sent.daily.push(t);
-    return false;
+    return null;
   }
 
   function fail() {
@@ -110,7 +121,9 @@ export function createSender({
   // limits: per bot from forwarder.json (oracle-imported bots keep 100/h, 2400/day).
   async function send(getSock, targets, rawText, label, brandingSuffixes = [], limits = c.limits) {
     if (breaker.open) return { sent: 0, total: targets.length, reason: 'breaker' };
-    if (rateLimited(limits)) { log.warn(`⚠️  [fwd] rate limit hit (${limits.hourly}/h, ${limits.daily}/day)`); return { sent: 0, total: targets.length, reason: 'rateLimit' }; }
+    const limited = rateLimited(limits);
+    if (limited === 'rateLimit') log.warn(`⚠️  [fwd] rate limit hit (${limits.hourly}/h, ${limits.daily}/day)`);
+    if (limited) return { sent: 0, total: targets.length, reason: limited };   // 'pace' is routine: no log
 
     await sleep(between(...c.processingDelay));
     const text = applyBranding(rawText, brandingSuffixes, random);
