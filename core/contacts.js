@@ -11,7 +11,16 @@ export function contactLabel(name, billingDate, app = false, tag = '') {
 // WhatsApp-only contact: never written to the phone's own address book (operator's choice).
 export async function saveContact(sock, phone, fullName) {
   if (!sock?.user) throw new Error('WhatsApp not connected');
-  await sock.addOrEditContact(`91${phone}@s.whatsapp.net`, { fullName, firstName: fullName, saveOnPrimaryAddressbook: false });
+  await writeContact(sock, phone, fullName);
+}
+
+export async function writeContact(sock, phone, fullName) {
+  const pnJid = `91${phone}@s.whatsapp.net`;
+  // A chat they opened can be on their LID (hidden number): without lidJid the name lands on
+  // the number only and that chat stays unnamed (Anush, 02-12-2026).
+  const lid = await sock.signalRepository?.lidMapping?.getLIDForPN?.(pnJid).catch(() => null);
+  const lidJid = lid ? `${lid.split('@')[0].split(':')[0]}@lid` : undefined;
+  await sock.addOrEditContact(pnJid, { fullName, firstName: fullName, saveOnPrimaryAddressbook: false, pnJid, ...(lidJid && { lidJid }) });
 }
 
 // One member's contact from their sheet row → the Telegram line to append to a reply.

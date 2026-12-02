@@ -3,6 +3,7 @@ import path from 'node:path';
 import { normalizePhone, randomBetween, todayStr, formatDateTime, daysFromToday } from './globalConfig.js';
 import { liveOnApp } from './appFlow.js';
 import { appDate } from './appSync.js';
+import { writeContact } from './contacts.js';
 
 // The join-request template app users send to the DM number ("…join request bhej di hai…
 // Name: X / Number: 98…", also in Punjabi and Hindi). Their message opens the chat from their
@@ -69,10 +70,8 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
   const load = () => { try { return { contacts: {}, replied: {}, dms: {}, links: {}, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { return { contacts: {}, replied: {}, dms: {}, links: {} }; } };
   const save = (st) => fs.writeFileSync(file, JSON.stringify(st, null, 2));
 
-  async function saveContact(sock, senderPhone, fullName) {
-    // WhatsApp-only contact: never written to the phone's own address book (operator's choice).
-    await sock.addOrEditContact(`91${senderPhone}@s.whatsapp.net`, { fullName, firstName: fullName, saveOnPrimaryAddressbook: false });
-  }
+  // WhatsApp-only contact, on the number and its LID (contacts.js).
+  const saveContact = writeContact;
 
   const lastNote = new Map();   // app phone → "date|note" last sent to Telegram
 
