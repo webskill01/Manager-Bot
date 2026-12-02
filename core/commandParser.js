@@ -709,10 +709,9 @@ export function createCommandParser(store, groupManager, config, log, sock, botS
           const ra = mergePhoneFromStart(args), rp = normPhone(ra[0] || '');
           if (appH && config.groupTrack === false) return `❌ Renewals come from the app now — nothing to mark by hand.\nCheck someone: platform ${rp || '[phone]'}`;
           if (ra.slice(1).some(a => a.toLowerCase() === 'app') && !appSync) return '❌ renewed … app needs the app link — only on bot-nitin.';
-          const before = store.findByPhone(rp)?.billingDate;
           const reply = await renewalH.handleRenewed(ra);
-          const after = store.findByPhone(rp);
-          return after && after.billingDate !== before ? reply + await contactFor(rp) : reply;
+          // Contact too when the row was already renewed (the panel got there first): they still paid.
+          return store.findByPhone(rp) && !reply.startsWith('❌') ? reply + await contactFor(rp) : reply;
         }
         case 'advance':    return renewalH.handleAdvance(mergePhoneFromStart(args));
         case 'due':        return renewalH.handleDue(args);

@@ -96,7 +96,10 @@ export function createAppSync({ config, log, store, client, notify, linksFor, on
     const seeded = snapshot.size > 0;
     const paid = [];
     for (const r of res.members) {
-      if (seeded && r.lastPaidAt && r.lastPaidAt !== snapshot.get(r.phone)?.lastPaidAt) paid.push(r);
+      const prev = snapshot.get(r.phone);
+      // A plan extended in the EaseCab panel moves expiresAt but not lastPaidAt — same news.
+      const extended = prev?.expiresAt && r.expiresAt && new Date(r.expiresAt) > new Date(prev.expiresAt);
+      if (seeded && ((r.lastPaidAt && r.lastPaidAt !== prev?.lastPaidAt) || extended)) paid.push(r);
       snapshot.set(r.phone, r);
     }
     lastPollAt = started;

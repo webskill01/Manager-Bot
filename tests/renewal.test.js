@@ -96,3 +96,17 @@ test('renewed … app: ₹149 to us, stays on the app, counted as our renewal', 
   // The same row renewed by the app itself (no "paid us" stamp for that day) is not our money.
   assert.equal(dailyBreakdown(groupView([{ ...m, refLog: 'direct app' }]), config, today).renewalRevenue, 0);
 });
+
+test('renewed: a row another process just wrote is found after one re-read', async () => {
+  const config = makeConfig();
+  const store = makeStore([]);
+  let refreshed = 0;
+  store.refresh = async () => { refreshed++; await store.update('x', {}); };
+  const late = { name: 'G', phone: '9000000002', status: 'ACTIVE', billingDate: '01-01-2027', renewals: 0, paidLast: 149, lastRenewed: '' };
+  const realFind = store.findByPhone;
+  store.findByPhone = (p) => (refreshed ? late : realFind(p));
+  const { handleRenewed } = createRenewalHandlers(store, config, log);
+  const out = await handleRenewed(['9000000002', 'app']);
+  assert.equal(refreshed, 1);
+  assert.doesNotMatch(out, /No member found/);
+});

@@ -182,3 +182,22 @@ test('plan: a plan given by hand (paidCount 0) activates a pending row like an a
   assert.equal(out.activate.length, 1);
   assert.equal(out.activate[0].amount, 0);
 });
+
+test('engine: a plan extended by hand (expiry later, lastPaidAt same) reaches onAppPaid too', async () => {
+  const botDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appsync-'));
+  const store = fakeStore([]);
+  const paidAt = iso(-40);
+  let answer = [row('9000000002', 5, { lastPaidAt: paidAt })];
+  const client = { async memberships() { return { members: answer, truncated: false }; } };
+  const paid = [];
+  const sync = createAppSync({
+    config: { botDir, app: {} }, log: { warn() {}, info() {} }, store, client,
+    notify: async () => {}, linksFor: async () => 'L', onAppPaid: async (rows) => { paid.push(...rows.map(r => r.phone)); },
+  });
+  await sync.tick();
+  answer = [row('9000000002', 35, { lastPaidAt: paidAt })];   // EaseCab panel grant (02-12-2026)
+  await sync.tick();
+  assert.deepStrictEqual(paid, ['9000000002']);
+  await sync.tick();
+  assert.deepStrictEqual(paid, ['9000000002'], 'same expiry again → no repeat');
+});

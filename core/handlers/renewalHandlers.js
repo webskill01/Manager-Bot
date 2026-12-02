@@ -15,7 +15,9 @@ export function createRenewalHandlers(store, config, log) {
     const phone = normalizePhone(args[0]);
     if (phone.length !== 10) return '❌ Invalid number. Use 10 digits: renewed 98551XXXXX';
 
-    const member = store.findByPhone(phone);
+    // The EaseCab panel writes rows into this sheet behind the cache: re-read once before "not found".
+    let member = store.findByPhone(phone);
+    if (!member && store.refresh) { await store.refresh(); member = store.findByPhone(phone); }
     if (!member) return `❌ No member found for ${args[0]}. Try: find [name]`;
 
     // Parse remaining args: the referral price → referral tier, 1–31 → billing day,
