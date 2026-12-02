@@ -138,6 +138,37 @@ test('kickall({ appOnly }) removes expired app plans only, and skips anyone who 
   fs.rmSync(botDir, { recursive: true, force: true });
 });
 
+// kick-queue.json: a one-off list the operator approved, run with the next 9 AM removal.
+test('kickall({ appOnly }) also runs the kick queue once, skipping anyone now paying', async () => {
+  const botDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rem-'));
+  const config = makeConfig(botDir);
+  fs.writeFileSync(path.join(botDir, 'kick-queue.json'), JSON.stringify([
+    { phone: '9000000002', name: 'PaidSince', groups: ['g1@g.us'] },
+    { phone: '9000000004', name: 'Renewed', groups: ['g2@g.us'] },
+    { phone: '9000000001', name: 'Pending', groups: ['g1@g.us'] },
+    { phone: '9000000003', name: 'NoRow', groups: ['app@g.us'] },   // next, 15+ min later
+  ]));
+  const members = [
+    { name: 'Pending', phone: '9000000001', status: 'PENDING_APP', billingDate: '01-01-2026', delayUntil: '' },
+    { name: 'PaidSince', phone: '9000000002', status: 'ACTIVE', billingDate: '01-01-2099', delayUntil: '' },
+  ];
+  const app = new Map([['9000000004', { status: 'active', expiresAt: new Date(Date.now() + 864e6).toISOString() }]]);
+  const store = makeStore(members);
+  const removed = [];
+  const sock = { user: { id: 'me' }, async groupParticipantsUpdate(g, [jid]) { removed.push(`${g} ${jid}`); } };
+  const engine = createRemovalEngine(config, log, () => sock, store, () => [], null,
+    { appRowOf: (p) => app.get(p), groupsOf: () => [] });
+
+  assert.match(engine.kickall({ appOnly: true }), /Kickall started — 4 members/);
+  assert.ok(!fs.existsSync(path.join(botDir, 'kick-queue.json')), 'queue is used once');
+  await new Promise(r => setTimeout(r, 150));
+  assert.deepStrictEqual(removed, ['g1@g.us 919000000001@s.whatsapp.net'], 'only the listed group; payers skipped');
+  assert.equal(store.findByPhone('9000000001').status, 'REMOVED');
+  assert.equal(store.findByPhone('9000000002').status, 'ACTIVE');
+  engine.stopKickall();
+  fs.rmSync(botDir, { recursive: true, force: true });
+});
+
 // MOVED rows: the new bot only clears its own groups, so the old bot removes them from the
 // groups it still has them in once their app plan has been over 2+ days. Row stays MOVED.
 test('kickall({ appOnly }) removes lapsed MOVED people from the groups they are still in', async () => {
