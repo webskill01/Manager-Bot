@@ -65,3 +65,20 @@ test('split pricing still separates the two tiers', async () => {
   assert.match(out, /1 referral @ ₹45 = ₹45/);
   assert.match(out, /Renewals ₹135\)/);
 });
+
+// 02-12-2026: two ₹90 renewals + one `renewed … app` (₹149 to us) read "Renewals: 3.7" and
+// "3 full @ ₹90 = ₹329". Three people; the app one gets its own line in every report.
+test('app renewal paid to us: counted as one person, own line, money unchanged', async () => {
+  const cfg = { ...flatConfig, joining: { fee: 90 }, renewal: { fullAmount: 90, referralAmount: 45 }, app: { price: 149 } };
+  const mixed = [{ ...renewers[0], paidLast: 90 }, { ...renewers[1], paidLast: 90 }, { ...renewers[2], paidLast: 149 }];
+  const report = createReportHandlers(store(mixed), cfg, Date.now(), log);
+  const out = await report.handleSummary([]);
+  assert.match(out, /♻️ Renewals: 3\n/);
+  assert.match(out, /2 full @ ₹90 = ₹180/);
+  assert.match(out, /1 app @ ₹149 = ₹149/);
+  assert.match(out, /Renewals ₹329\)/);
+  for (const r of [await report.handleMonthly([]), await report.handleRevenue([])]) {
+    assert.match(r, /2 full @ ₹90 = ₹180/);
+    assert.match(r, /1 app @ ₹149 = ₹149/);
+  }
+});

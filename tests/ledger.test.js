@@ -185,3 +185,14 @@ test('app payments stay out of the ledger: it keeps counting QR money only', () 
   assert.equal(row.renewed, 1);
   assert.equal(row.newJoined, 1);
 });
+
+test('a direct-app join (₹149) goes into the LOG as its money in joining fees, a plain join as 1', () => {
+  const cfg = { botName: 'bot-x', joining: { fee: 90 }, renewal: { fullAmount: 90, referralAmount: 45 }, app: { price: 149 } };
+  const d = '02-12-2026';
+  const rows = [
+    { name: 'A', phone: '9000000001', status: 'ACTIVE', joinDate: d, billingDate: '01-01-2027', paidLast: 149, renewals: 0, appPaidUntil: '01-01-2027', refLog: 'direct app · paid us 02-12-2026' },
+    { name: 'B', phone: '9000000002', status: 'ACTIVE', joinDate: d, billingDate: '01-01-2027', paidLast: 90, renewals: 0 },
+  ];
+  assert.equal(ledgerRowsFor(rows.slice(1), cfg, [d])[0].newJoined, 1);
+  assert.equal(ledgerRowsFor(rows, cfg, [d])[0].newJoined, Math.round(239 / 90 * 100) / 100);
+});

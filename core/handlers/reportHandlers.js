@@ -47,9 +47,16 @@ export const joinFees = (ms, config) => ms.reduce((s, m) => s + (isDirectApp(m) 
 export function splitRenewals(paidRenewals, config) {
   const { fullAmount, referralAmount } = config.renewal;
   const hasReferralTier = referralAmount !== fullAmount;
-  const full = paidRenewals.filter(m => !hasReferralTier || Number(m.paidLast) !== referralAmount);
+  // `renewed … app` = the app price paid to us: its own line, not "full @ ₹90" (02-12-2026).
+  const appPrice = config.app?.price ?? 149;
+  const isApp = m => appPrice !== fullAmount && Number(m.paidLast) === appPrice;
+  const full = paidRenewals.filter(m => !isApp(m) && (!hasReferralTier || Number(m.paidLast) !== referralAmount));
   const referral = hasReferralTier ? paidRenewals.filter(m => Number(m.paidLast) === referralAmount) : [];
-  return { full, referral, revenue: paid(paidRenewals) };
+  return { full, app: paidRenewals.filter(isApp), referral, revenue: paid(paidRenewals) };
+}
+
+export function appRenewalLine(app, config) {
+  return app.length ? `   • ${app.length} app @ ₹${config.app?.price ?? 149} = ₹${paid(app)}\n` : '';
 }
 
 // Cash actually banked by a set of members — the only thing any rupee figure in this file is
@@ -121,7 +128,7 @@ export function dailyBreakdown(all, config, dateStr) {
   const renewedToday = all.filter(m => renewedOnDate(m) && Number(m.paidLast) !== 0).sort(byRenewedAt);
   const autoRenewedToday = all.filter(m => renewedOnDate(m) && Number(m.paidLast) === 0).sort(byRenewedAt);
 
-  const { full, referral, revenue: renewalRevenue } = splitRenewals(renewedToday, config);
+  const { full, app, referral, revenue: renewalRevenue } = splitRenewals(renewedToday, config);
   // `add … app` joins paid the app price (₹149) to us, not the joining fee.
   const joinRevenue = joinFees(newToday, config);
 
@@ -134,10 +141,15 @@ export function dailyBreakdown(all, config, dateStr) {
   const weightedRenewals =
     Math.round(renewedToday.reduce((s, m) => s + (Number(m.paidLast) || 0), 0) / fee * 100) / 100;
 
+  // What the operator reads: people, a referral as half. An app renewal (₹149 paid to us) is
+  // one person, not ₹149/₹90 = 1.66: that showed as "Renewals: 3.7" for 3 people (02-12-2026).
+  const renewalCount = Math.round((app.length +
+    [...full, ...referral].reduce((s, m) => s + (Number(m.paidLast) || 0), 0) / fee) * 100) / 100;
+
   return {
     newToday, renewedToday, autoRenewedToday,
-    fullRenewals: full, referralRenewals: referral,
-    weightedRenewals,
+    fullRenewals: full, appRenewals: app, referralRenewals: referral,
+    weightedRenewals, renewalCount,
     joinRevenue, renewalRevenue, totalRevenue: joinRevenue + renewalRevenue,
   };
 }
@@ -383,7 +395,7 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
     // cron once ended up disagreeing about who was due.
     const {
       newToday, renewedToday, autoRenewedToday, fullRenewals, referralRenewals,
-      weightedRenewals, joinRevenue, renewalRevenue, totalRevenue,
+      renewalCount, appRenewals, joinRevenue, renewalRevenue, totalRevenue,
     } = dailyBreakdown(all, config, targetDateStr);
 
     const removedToday = all.filter(m =>
@@ -416,13 +428,17 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
     }
 
     const totalRenewals = renewedToday.length + autoRenewedToday.length;
-    const renewalCountLabel = Number.isInteger(weightedRenewals)
-      ? String(weightedRenewals) : weightedRenewals.toFixed(1);
+    const renewalCountLabel = Number.isInteger(renewalCount)
+      ? String(renewalCount) : renewalCount.toFixed(1);
     if (totalRenewals > 0) {
       msg += `♻️ Renewals: ${renewalCountLabel}\n`;
       if (fullRenewals.length > 0) {
         msg += `   • ${fullRenewals.length} full @ ₹${config.renewal.fullAmount} = ₹${paid(fullRenewals)}\n`;
         msg += fullRenewals.map(m => `      ${m.name} • ${m.phone}`).join('\n') + '\n';
+      }
+      if (appRenewals.length > 0) {
+        msg += `   • ${appRenewals.length} app @ ₹${config.app?.price ?? 149} = ₹${paid(appRenewals)}\n`;
+        msg += appRenewals.map(m => `      ${m.name} • ${m.phone}`).join('\n') + '\n';
       }
       if (referralRenewals.length > 0) {
         msg += `   • ${referralRenewals.length} referral @ ₹${config.renewal.referralAmount} = ₹${paid(referralRenewals)}\n`;
@@ -512,7 +528,7 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
     const renewedThisMonth = all.filter(m => m.lastRenewed && isUpdatedThisMonth(m.lastRenewed) && Number(m.renewals) > 0);
     const paidRenewedThisMonth = renewedThisMonth.filter(m => Number(m.paidLast) !== 0);
     const autoRenewedThisMonth = renewedThisMonth.filter(m => Number(m.paidLast) === 0);
-    const { full: fullRenewals, referral: referralRenewals, revenue: renewalRevenue } =
+    const { full: fullRenewals, app: appRenewals, referral: referralRenewals, revenue: renewalRevenue } =
       splitRenewals(paidRenewedThisMonth, config);
 
     // New joins this month (by joinDate) — excludes silent adds (paidLast 0) and anyone already
@@ -537,6 +553,7 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
     msg += `♻️ Renewals: ${paidRenewedThisMonth.length} (₹${renewalRevenue})\n`;
     if (fullRenewals.length > 0)
       msg += `   • ${fullRenewals.length} full @ ₹${config.renewal.fullAmount} = ₹${paid(fullRenewals)}\n`;
+    msg += appRenewalLine(appRenewals, config);
     if (referralRenewals.length > 0)
       msg += `   • ${referralRenewals.length} referral @ ₹${config.renewal.referralAmount} = ₹${paid(referralRenewals)}\n`;
     // Free 2-ref renewals brought in nothing and were never part of the ₹ figure. Counting
@@ -970,7 +987,7 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
     const newMembers     = all.filter(m => isPaidJoinRow(m) && isIn(m.joinDate) && !renewedOnJoinDay(m) && hasForwardBilling(m));
     const autoRenewed    = allRenewed.filter(m => Number(m.paidLast) === 0);
     const paidRenewed    = allRenewed.filter(m => Number(m.paidLast) > 0);
-    const { full: fullRenewals, referral: halfRenewals, revenue: renewRevenue } = splitRenewals(paidRenewed, config);
+    const { full: fullRenewals, app: appRenewals, referral: halfRenewals, revenue: renewRevenue } = splitRenewals(paidRenewed, config);
     const removedMembers = all.filter(m => m.status === 'REMOVED' && isIn(m.lastUpdated));
     const skippedMembers = all.filter(m => m.status === 'SKIPPED' && isIn(m.lastUpdated));
 
@@ -986,6 +1003,7 @@ export function createReportHandlers(store, config, botStartTime, log, ledger = 
 
     msg += `♻️ Renewals: ${allRenewed.length}\n`;
     if (fullRenewals.length)  msg += `   • ${fullRenewals.length} full @ ₹${config.renewal.fullAmount} = ₹${paid(fullRenewals)}\n`;
+    msg += appRenewalLine(appRenewals, config);
     if (halfRenewals.length)  msg += `   • ${halfRenewals.length} referral @ ₹${config.renewal.referralAmount} = ₹${paid(halfRenewals)}\n`;
     if (autoRenewed.length)   msg += `   • ${autoRenewed.length} ref-free @ ₹0 (2 refs)\n`;
     msg += '\n';

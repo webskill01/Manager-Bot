@@ -30,12 +30,15 @@ const HEADER = ['DATE', 'BOT', 'NEW', 'RENEWED'];
 // this every app payment read as ~1.6 QR renewals (₹149 / ₹90) and the first sync's backfill
 // as a wave of renewals on one day.
 export function ledgerRowsFor(members, config, dates) {
-  // `add … app` (₹149 paid to us) counts as a NEW join here; the shared LOG holds counts,
-  // so the pooled sheet prices it at the joining fee.
+  // The shared LOG holds counts the pooled sheet prices at the fee, so a join goes in as
+  // money ÷ fee like a renewal: an `add … app` (₹149) is 1.66, not 1 (= ₹90, which put
+  // ALL BOTS ₹29.5/person short on 02-12-2026).
   const qr = groupView(members);
+  const fee = config.joining?.fee || 1;
   return dates.map(date => {
-    const { newToday, weightedRenewals } = dailyBreakdown(qr, config, date);
-    return { date, bot: config.botName, newJoined: newToday.length, renewed: weightedRenewals };
+    const { newToday, weightedRenewals, joinRevenue } = dailyBreakdown(qr, config, date);
+    const newJoined = joinRevenue === newToday.length * fee ? newToday.length : Math.round(joinRevenue / fee * 100) / 100;
+    return { date, bot: config.botName, newJoined, renewed: weightedRenewals };
   });
 }
 
