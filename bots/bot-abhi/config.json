@@ -86,9 +86,9 @@
   ],
   "reportIds": [
     "5332135237",
-    "7985971941",
-    "5932459548"
+    "7985971941"
   ],
+  "_disabledTelegramIds": ["5932459548"],
   "drip": {
     "mode": "auto",
     "startHour": 9,
@@ -189,6 +189,5 @@
     "cutover": null,
     "price": 149
   },
-  "appGroupId": "120363409676986143@g.us",
   "groupTrack": false
 }
