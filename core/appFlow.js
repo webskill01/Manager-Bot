@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { daysFromToday, parseDate, todayStr } from './globalConfig.js';
+import { daysFromToday, formatDate, parseDate, todayStr } from './globalConfig.js';
 
 // Two billing flows live side by side for the transition month.
 //
@@ -31,6 +31,15 @@ export const groupView = (members) => members
 
 export function liveOnApp(row, nowIso = new Date().toISOString()) {
   return !!row && row.status === 'active' && !!row.expiresAt && row.expiresAt > nowIso;
+}
+
+// MOVED row: the bot it moved to (bot-nitin) reminds them and removes them, but only from its
+// own groups. This bot clears them out of its groups on the same day the app track would:
+// two days after the app plan ended. No app row → never paid there, not ours to judge.
+export function movedRemovalDue(member, appRow, today = todayStr()) {
+  if (member?.status !== 'MOVED' || !appRow?.expiresAt || liveOnApp(appRow)) return false;
+  const d = daysFromToday(formatDate(appRow.expiresAt), today);
+  return d !== null && d <= -2;
 }
 
 export function isAppFlow(member, config, today = todayStr()) {

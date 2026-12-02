@@ -137,3 +137,42 @@ test('kickall({ appOnly }) removes expired app plans only, and skips anyone who 
   engine.stopKickall();
   fs.rmSync(botDir, { recursive: true, force: true });
 });
+
+// MOVED rows: the new bot only clears its own groups, so the old bot removes them from the
+// groups it still has them in once their app plan has been over 2+ days. Row stays MOVED.
+test('kickall({ appOnly }) removes lapsed MOVED people from the groups they are still in', async () => {
+  const botDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rem-'));
+  const config = makeConfig(botDir);
+  const iso = (n) => new Date(Date.now() - n * 864e5).toISOString();
+  const members = [
+    { name: 'Lapsed', phone: '9000000001', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
+    { name: 'Live', phone: '9000000002', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
+    { name: 'JustEnded', phone: '9000000003', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
+    { name: 'NotInGroups', phone: '9000000004', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
+    { name: 'NoAppRow', phone: '9000000005', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
+  ];
+  const app = new Map([
+    ['9000000001', { status: 'expired', expiresAt: iso(3) }],
+    ['9000000002', { status: 'active', expiresAt: iso(-10) }],
+    ['9000000003', { status: 'expired', expiresAt: iso(0.5) }],
+    ['9000000004', { status: 'expired', expiresAt: iso(5) }],
+  ]);
+  const inGroups = { '9000000001': ['g2@g.us'], '9000000002': ['g1@g.us'], '9000000003': ['g1@g.us'], '9000000005': ['g1@g.us'] };
+  const store = makeStore(members);
+  const removed = [];
+  const sock = { user: { id: 'me' }, async groupParticipantsUpdate(g, [jid]) { removed.push(`${g} ${jid}`); } };
+  const engine = createRemovalEngine(config, log, () => sock, store, () => [], null,
+    { appRowOf: (p) => app.get(p), groupsOf: (p) => inGroups[p] || [] });
+
+  const reply = engine.kickall({ appOnly: true });
+  assert.match(reply, /Kickall started — 1 members/);
+  assert.match(reply, /Lapsed/);
+  await new Promise(r => setTimeout(r, 100));
+  assert.deepEqual(removed, ['g2@g.us 919000000001@s.whatsapp.net'], 'only the group they are in');
+  assert.equal(store.findByPhone('9000000001').status, 'MOVED', 'row stays MOVED');
+  // Without the app/scan hooks (app sync off) nobody MOVED is touched.
+  const bare = createRemovalEngine(makeConfig(botDir), log, () => sock, store, () => []);
+  assert.match(bare.kickall({ appOnly: true }), /No expired app plans/);
+  engine.stopKickall();
+  fs.rmSync(botDir, { recursive: true, force: true });
+});

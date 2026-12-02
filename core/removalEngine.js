@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { daysFromToday, sleep, randomBetween, normalizePhone, resolveWhatsAppJid, isDelayActive } from './globalConfig.js';
-import { removalDue, isAppFlow, loadContactLog } from './appFlow.js';
+import { daysFromToday, sleep, randomBetween, normalizePhone, resolveWhatsAppJid, isDelayActive, formatDate } from './globalConfig.js';
+import { removalDue, isAppFlow, loadContactLog, movedRemovalDue } from './appFlow.js';
 
 // kicked.json { phone: iso } — who kickall removed, so a payment right after can send the link
 // back (appIntake.onPaid). Entries older than 2 days are dropped on each write.
@@ -19,7 +19,9 @@ function noteKicked(dir, phone) { const k = loadKicked(dir); k[String(phone)] = 
 const MIN_GAP_MS = 15 * 60 * 1000;
 const MAX_GAP_MS = 30 * 60 * 1000;
 
-export function createRemovalEngine(config, log, getSock, store, getBroadcastJids, notifyTelegram = null) {
+// appRowOf(phone) -> the app membership row, groupsOf(phone) -> paid groups the last scan saw
+// them in. Both set (app sync on) -> the 9 AM run also clears lapsed MOVED rows (movedRemovalDue).
+export function createRemovalEngine(config, log, getSock, store, getBroadcastJids, notifyTelegram = null, { appRowOf = null, groupsOf = null } = {}) {
   const stateFile = path.join(config.botDir, 'removal-state.json');
 
   let _timeouts = [];
@@ -61,8 +63,15 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
         return !appOnly || isAppFlow(m, config);
       })
       .map(m => ({ ...m, daysOverdue: Math.abs(daysFromToday(m.billingDate)) }))
+      .concat(appOnly ? movedList(all) : [])
       .sort((a, b) => b.daysOverdue - a.daysOverdue);
   }
+
+  // Lapsed MOVED rows still sitting in this bot's groups. The sheet row stays MOVED.
+  const movedDue = (m) => !!(appRowOf && groupsOf && m && groupsOf(m.phone).length && movedRemovalDue(m, appRowOf(m.phone)));
+  const movedList = (all) => all.filter(movedDue).map(m => ({
+    ...m, moved: true, daysOverdue: Math.abs(daysFromToday(formatDate(appRowOf(m.phone).expiresAt))),
+  }));
 
   // Telegram first, WhatsApp only as the fallback.
   //
@@ -147,6 +156,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
       await store.refresh();
       const fresh = store.findByPhone(member.phone);
       const isStillOverdue = (() => {
+        if (member.moved) return movedDue(fresh);
         if (!fresh || fresh.status !== 'ACTIVE') return false;
         if (isDelayActive(fresh)) return false; // delayed mid-run — skip until the delay expires
         // Same rule that put them on the list: an app payment since then moved their billing
@@ -156,6 +166,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
 
       if (!isStillOverdue) {
         const reason = !fresh ? 'no longer in sheet'
+          : member.moved ? (fresh.status === 'MOVED' ? 'app renewed / left the groups' : `now ${fresh.status}`)
           : fresh.status !== 'ACTIVE' ? `now ${fresh.status}`
           : isDelayActive(fresh) ? `delayed until ${fresh.delayUntil}`
           : 'renewed / no longer overdue';
@@ -173,7 +184,8 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
 
       log.info(`🚫 Kickall [${index + 1}/${state.members.length}]: ${member.name} (${member.phone})`);
 
-      const { removedCount, interrupted } = await removeMemberFromAllGroups(member.phone, groupsFor(fresh));
+      const groups = member.moved ? groupsOf(member.phone) : groupsFor(fresh);
+      const { removedCount, interrupted } = await removeMemberFromAllGroups(member.phone, groups);
 
       // Socket dropped partway through this member's group loop — they were only partially
       // processed. Do NOT mark them done/REMOVED: leave index where it is so resume() retries the
@@ -184,12 +196,15 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
         return;
       }
 
-      try {
-        await store.update(member.phone, { status: 'REMOVED' });
-      } catch (err) {
-        log.warn(`⚠️  Kickall store update failed [${member.name}]: ${err.message}`);
+      // A MOVED row stays MOVED: REMOVED would make app sync re-activate it here on renewal.
+      if (!member.moved) {
+        try {
+          await store.update(member.phone, { status: 'REMOVED' });
+        } catch (err) {
+          log.warn(`⚠️  Kickall store update failed [${member.name}]: ${err.message}`);
+        }
+        if (removedCount > 0) noteKicked(config.botDir, member.phone);
       }
-      if (removedCount > 0) noteKicked(config.botDir, member.phone);
 
       state.members[index].done = true;
       state.members[index].removedGroups = removedCount;
@@ -198,7 +213,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
       saveState(state);
 
       await notify(
-        `🚫 Kickall [${index + 1}/${state.members.length}]: ${member.name} (${member.phone}) — removed from ${removedCount}/${groupsFor(fresh).length} groups`
+        `🚫 Kickall [${index + 1}/${state.members.length}]: ${member.name} (${member.phone}) — removed from ${removedCount}/${groups.length} groups${member.moved ? ' (MOVED, app lapsed)' : ''}`
       );
 
       if (index + 1 < state.members.length) {
@@ -349,7 +364,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
     const state = {
       active: true,
       startedAt: new Date().toISOString(),
-      members: list.map(m => ({ name: m.name, phone: m.phone, daysOverdue: m.daysOverdue, done: false })),
+      members: list.map(m => ({ name: m.name, phone: m.phone, daysOverdue: m.daysOverdue, done: false, ...(m.moved ? { moved: true } : {}) })),
       currentIndex: 0,
       totalRemoved: 0,
     };
@@ -358,7 +373,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
 
     const avgGapMin = Math.round((MIN_GAP_MS + MAX_GAP_MS) / 2 / 60000);
     const estHours = ((list.length - 1) * avgGapMin / 60).toFixed(1);
-    const memberList = list.map((m, i) => `  ${i + 1}. ${m.name} (${m.phone}) — ${m.daysOverdue}d overdue`).join('\n');
+    const memberList = list.map((m, i) => `  ${i + 1}. ${m.name} (${m.phone}) — ${m.daysOverdue}d overdue${m.moved ? ' (MOVED, app lapsed)' : ''}`).join('\n');
 
     return `🚫 Kickall started — ${list.length} members:\n${memberList}\n\nGap: 15–30 min per person\nEst. time: ~${estHours} hrs\nSend "stop kickall" to cancel.`;
   }
