@@ -832,7 +832,7 @@ export async function startBot(config, log, authDir) {
         async pair(number) {
           if (sock?.user) throw new Error('Already connected');
           if (!sock || !latestQR) throw new Error('Not ready yet — wait for the QR, then retry');
-          let digits = String(number || '').replace(/D/g, '');
+          let digits = String(number || '').replace(/\D/g, '');
           if (digits.length === 10) digits = `91${digits}`;
           if (digits.length < 11 || digits.length > 15) throw new Error('Enter the 10-digit number');
           return sock.requestPairingCode(digits);
