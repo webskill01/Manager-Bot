@@ -2,10 +2,7 @@
   "botName": "bot-aayush2",
   "contactDayTag": "D",
   "transport": "dual",
-  "paidGroups": [
-    "120363425055330318@g.us",
-    "120363427834036398@g.us"
-  ],
+  "paidGroups": ["120363425055330318@g.us", "120363427834036398@g.us"],
   "upiQrPath": [
     "./qr-1.jpg",
     "./qr-2.jpg",
@@ -82,17 +79,9 @@
     },
     "completionMessage": "✅ Trial removal cycle complete."
   },
-  "allowedNumbers": [
-    "6283380110",
-    "9914623976"
-  ],
-  "dripIds": [
-    "5332135237"
-  ],
-  "reportIds": [
-    "5332135237",
-    "7985971941"
-  ],
+  "allowedNumbers": ["6283380110", "9914623976"],
+  "dripIds": ["5332135237"],
+  "reportIds": ["5332135237", "7985971941"],
   "drip": {
     "mode": "auto",
     "flex": true,
@@ -103,10 +92,7 @@
     "gapFloorMs": 300000,
     "firstDelayMaxMs": 900000
   },
-  "allowedTelegramIds": [
-    "5332135237",
-    "7985971941"
-  ],
+  "allowedTelegramIds": ["5332135237", "7985971941"],
   "schedule": {
     "morningDigest": "0 6 * * *",
     "reminderSend": "30 6 * * *",
@@ -208,7 +194,5 @@
     "cutover": null,
     "price": 149
   },
-  "_disabledTelegramIds": [
-    "5932459548"
-  ]
+  "_disabledTelegramIds": ["5932459548"]
 }
