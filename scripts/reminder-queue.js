@@ -26,7 +26,8 @@ const DAY = 864e5;
 const within = (s, today, n) => { const d = daysFromToday(String(s || '').slice(0, 10), today); return d !== null && d <= 0 && d > -n; };
 
 // Pure: rows + set of in-group phones → [{ member, billingDate, status, was }] in send order.
-export function planQueue(rows, inGroups, { from, per = 10, today }) {
+// contacted: phone → cycle (billing date) the drip already messaged them for (qr-sent.json).
+export function planQueue(rows, inGroups, { from, per = 10, today, contacted = {} }) {
   const latest = new Map();
   for (const r of rows) if (!latest.has(r.phone) || r.rowIndex > latest.get(r.phone).rowIndex) latest.set(r.phone, r);
   const tiers = [[], [], []];
@@ -38,6 +39,9 @@ export function planQueue(rows, inGroups, { from, per = 10, today }) {
       // Rows this queue added itself (ADDED_BY "queue …") never paid — their join date is just the day they were queued.
       const queued = /^queue\b/.test(m.addedBy || '');
       if (ahead && !queued && (within(m.lastRenewed, today, 60) || within(m.joinDate, today, 30))) continue;
+      // Already messaged for the date they are on: the drip keys its cycle on the billing date,
+      // so a new date means msg1 + QR all over again. Leave them on their ladder.
+      if (contacted[m.phone] && contacted[m.phone] === m.billingDate) continue;
       tiers[0].push(m);
     } else if (m.status === 'REMOVED') tiers[1].push(m);
     else if (m.status === 'SKIPPED') tiers[2].push(m);
@@ -68,7 +72,9 @@ async function main() {
   const { createSheetClient } = await import('../core/sheetClient.js');
   const sheet = await createSheetClient(path.join(dir, 'service-account.json'), sheetId);
   const rows = await sheet.getAll();
-  const plan = planQueue(rows, new Set(Object.keys(scan.phones)), { from, per, today });
+  let contacted = {};
+  try { contacted = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(dir, 'qr-sent.json'), 'utf8'))).map(([p, v]) => [p, v?.cycle])); } catch { /* none yet */ }
+  const plan = planQueue(rows, new Set(Object.keys(scan.phones)), { from, per, today, contacted });
 
   const count = (w) => plan.filter(p => p.was === w).length;
   console.log(`${bot}: ${plan.length} queued from ${from}, ${per}/day → last day ${plan.at(-1)?.billingDate || '-'}`);

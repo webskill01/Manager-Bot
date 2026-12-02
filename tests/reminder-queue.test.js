@@ -23,3 +23,9 @@ test('reminder queue: order, per-day dates, who is left alone', () => {
   assert.ok(plan.every(p => p.status === 'ACTIVE'));
   assert.equal(plan.find(p => p.member.phone === 'd').was, 'REMOVED');
 });
+
+test('reminder queue: members already messaged for their date keep it', () => {
+  const rows = [m(2, 'a', 'ACTIVE', '02-12-2026'), m(3, 'b', 'ACTIVE', '02-12-2026')];
+  const plan = planQueue(rows, new Set(['a', 'b']), { from: '03-12-2026', per: 4, today: '02-12-2026', contacted: { a: '02-12-2026', b: '20-11-2026' } });
+  assert.deepEqual(plan.map(p => p.member.phone), ['b']);
+});
