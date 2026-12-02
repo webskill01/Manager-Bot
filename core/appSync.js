@@ -21,6 +21,14 @@ export function appDate(iso) {
   return iso ? formatDate(new Date(iso)) : '';
 }
 
+// What the app says was paid for THIS extension: lastAmount only when lastPaidAt is fresh.
+// A plan extended in the EaseCab admin (free members) keeps an old lastPaidAt — that money
+// was taken by hand, and `renewed … app` / `add … app` records it (02-12-2026).
+export function freshAmount(r, nowIso = new Date().toISOString()) {
+  const at = Date.parse(r?.lastPaidAt || '');
+  return at && Date.parse(nowIso) - at < 3 * 86_400_000 ? (r.lastAmount ?? 0) : 0;
+}
+
 // Pure: which sheet rows a set of app memberships changes.
 //   activate — PENDING_APP, REMOVED or SKIPPED rows that now have a live app subscription:
 //              they need group links, so the operator is told and handed them.
@@ -36,7 +44,7 @@ export function planSync(members, appRows, nowIso = new Date().toISOString()) {
     const until = appDate(r.expiresAt);
     const known = parseDate(m.appPaidUntil);
     if (known && parseDate(until) <= known) continue;
-    const entry = { member: m, until, amount: r.lastAmount ?? 0, first: !m.appPaidUntil };
+    const entry = { member: m, until, amount: freshAmount(r, nowIso), first: !m.appPaidUntil };
     // SKIPPED too: paying on the app overrides a skip (operator, 02-12-2026). MOVED never —
     // another bot owns that person now.
     if (m.status === APP_STATUS_PENDING || m.status === 'REMOVED' || m.status === 'SKIPPED') activate.push(entry);

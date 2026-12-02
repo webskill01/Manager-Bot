@@ -45,6 +45,21 @@ export function createRenewalHandlers(store, config, log) {
       }
     }
 
+    // `renewed X app` after the admin already gave the month (free members): the sync or
+    // `add` put the plan on the row, but none of it is stamped as our money. Record the
+    // payment only — another month would double the plan.
+    const stamp = String(member.refLog || '').match(/paid us (\d{2}-\d{2}-\d{4})/g)?.pop()?.slice(8);
+    const recentlyPaidUs = stamp && (daysFromToday(stamp) ?? -99) > -20;
+    if (isApp && !isForce && !recentlyPaidUs && (daysFromToday(member.appPaidUntil) ?? -1) >= 20) {
+      const joinedToday = member.joinDate === todayStr();
+      await store.update(phone, {
+        paidLast: amount, refLog: directAppLog(member.refLog),
+        // The report counts a renewal only with renewals > 0; an admin grant synced as 'activate' leaves 0.
+        ...(joinedToday ? {} : { lastRenewed: formatDateTime(new Date()), renewals: Math.max(1, member.renewals || 0) }),
+      });
+      return `✅ ${member.name} — ₹${amount} paid to us recorded (app already till ${member.appPaidUntil}).`;
+    }
+
     // Same-month renewal guard — blocks accidental double-renewal
     if (!isForce && member.lastRenewed) {
       const now = new Date();

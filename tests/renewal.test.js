@@ -110,3 +110,20 @@ test('renewed: a row another process just wrote is found after one re-read', asy
   assert.equal(refreshed, 1);
   assert.doesNotMatch(out, /No member found/);
 });
+
+test('renewed … app after the admin already gave the month: records ₹149, no extra month', async () => {
+  const { groupView } = await import('../core/appFlow.js');
+  const { dailyBreakdown } = await import('../core/handlers/reportHandlers.js');
+  const today = formatDate(new Date());
+  const until = formatDate(new Date(Date.now() + 30 * 86_400_000));
+  // Synced from the admin grant: stale lastAmount on the row, no "paid us" stamp.
+  const store = makeStore([{ name: 'G', phone: '9000000003', status: 'ACTIVE', joinDate: '01-08-2026', billingDate: until, renewals: 0, paidLast: 149, lastRenewed: formatDateTime(new Date()), appPaidUntil: until, refLog: '' }]);
+  const config = { ...makeConfig(), app: { price: 149 } };
+  const { handleRenewed } = createRenewalHandlers(store, config, log);
+  assert.match(await handleRenewed(['9000000003', 'app']), /₹149 paid to us recorded/);
+  const m = store.findByPhone('9000000003');
+  assert.equal(m.appPaidUntil, until);
+  assert.equal(dailyBreakdown(groupView([m]), config, today).renewalRevenue, 149);
+  // Twice is not double money: the second one hits the same-month guard.
+  assert.match(await handleRenewed(['9000000003', 'app']), /already renewed/);
+});

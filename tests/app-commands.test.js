@@ -273,3 +273,14 @@ test('add … app on bot-nitin: paid us 149 → app track a month out, links in 
   assert.match(reply, /Give them the month on the app/);
   assert.match(reply, /chat\.whatsapp\.com/);
 });
+
+test('add … app after the admin gave the month (free members): ₹149 ours, app end date kept', async () => {
+  const store = memStore();
+  const h = createMemberHandlers(store, groupManager, config(), log,
+    fakeSync({ phone: '9000000001', status: 'active', paidCount: 0, lastPaidAt: null, expiresAt: iso(30), lastAmount: null }));
+  const reply = await h.handleAdd(['Ravi', '9000000001'], { app: true });
+  assert.strictEqual(store.rows[0].paidLast, 149);
+  assert.match(store.rows[0].refLog, /direct app/);
+  assert.strictEqual(store.rows[0].appPaidUntil, ddmm(30));
+  assert.match(reply, /added \(app\) — ₹149 paid to us/);
+});

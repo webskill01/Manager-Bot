@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { normalizePhone, randomBetween, todayStr, formatDateTime, daysFromToday } from './globalConfig.js';
 import { liveOnApp } from './appFlow.js';
-import { appDate } from './appSync.js';
+import { appDate, freshAmount } from './appSync.js';
 import { writeContact } from './contacts.js';
 import { normalizeMessageContent } from '@whiskeysockets/baileys';
 
@@ -169,7 +169,7 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
     if (!own && (!where.length || movable.length)) {
       added = true;
       const until = appDate(row.expiresAt);
-      await store.add({ name, phone: appPhone, joinDate: todayStr(), billingDate: until, appPaidUntil: until, paidLast: row.lastAmount ?? 0 });
+      await store.add({ name, phone: appPhone, joinDate: todayStr(), billingDate: until, appPaidUntil: until, paidLast: freshAmount(row) });
       lines.push(`➕ added to ${config.botName} sheet (app till ${until})`);
     }
     for (const w of movable) {

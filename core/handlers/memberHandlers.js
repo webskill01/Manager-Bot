@@ -3,7 +3,7 @@ import { buildLinkBatches, renderTapLinks } from '../linkShare.js';
 import { waMeLink } from '../manualGroupManager.js';
 import { createLinkStore } from '../linkStore.js';
 import { APP_STATUS_PENDING } from '../appFlow.js';
-import { appDate, updatesFor } from '../appSync.js';
+import { appDate, updatesFor, freshAmount } from '../appSync.js';
 import { liveOnApp } from './appHandlers.js';
 
 // The "pay on the app" message for a new add: one of messages.appPitch (varied per phone, so
@@ -151,9 +151,10 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
         joinDate: todayStr(),
         billingDate: until || billingDate,
         // App era: no money changes hands at the bot; the app sync fills paidLast on payment.
-        paidLast: paid ? (paid.lastAmount ?? 0) : app ? (config.app?.price ?? 149) : appMode ? 0 : config.joining.fee,
+        // `app` wins over a live plan: they paid us and got the month from the admin.
+        paidLast: app ? (config.app?.price ?? 149) : paid ? freshAmount(paid) : appMode ? 0 : config.joining.fee,
         reference: referrerPhone || '',
-        ...(app && !paid ? { refLog: 'direct app' } : {}),
+        ...(app ? { refLog: 'direct app' } : {}),
         refCreditDate,
         // Tracker bots start everyone at NEW — the head of the call funnel.
         ...(isTracker(config) ? { status: 'NEW' } : (paid || app) ? { appPaidUntil: until } : appMode ? { status: APP_STATUS_PENDING } : {}),
@@ -187,7 +188,7 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
         }
       }
 
-      if (paid) {
+      if (paid && !app) {
         return `✅ ${name} added — already paid on the app, active till ${friendlyDate(until)}.${refNote}\n\n${await linksReply(phone)}`;
       }
       if (app) {
@@ -724,7 +725,7 @@ export function createMemberHandlers(store, groupManager, config, log, appSync =
     }
     const member = store.findByPhone(phone);
     if (member && [APP_STATUS_PENDING, 'REMOVED'].includes(member.status)) {
-      await store.update(phone, updatesFor({ member, until: appDate(row.expiresAt), amount: row.lastAmount ?? 0 }, 'activate'));
+      await store.update(phone, updatesFor({ member, until: appDate(row.expiresAt), amount: freshAmount(row) }, 'activate'));
     }
     return linksReply(phone);
   }
