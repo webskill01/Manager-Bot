@@ -67,6 +67,9 @@ export async function startForwardOnly({ botDir, authDir, log, warmupHours = 72 
       if (url.pathname === '/qr') {
         if (!latestQR) { res.writeHead(404).end('No QR — already linked, or wait a few seconds.'); return; }
         res.writeHead(200, { 'content-type': 'image/png' }).end(await QRCode.toBuffer(latestQR, { width: 400, margin: 2 }));
+      } else if (url.pathname === '/qr.txt') {   // same QR as text, for pasting into a chat/terminal
+        if (!latestQR) { res.writeHead(404).end('No QR'); return; }
+        res.end(await QRCode.toString(latestQR, { type: 'utf8', margin: 1 }));
       } else if (url.pathname === '/pair') {
         const digits = String(url.searchParams.get('phone') || '').replace(/\D/g, '');
         if (!latestQR || digits.length < 12) { res.writeHead(400).end('Use /pair?phone=91XXXXXXXXXX while unlinked.'); return; }
