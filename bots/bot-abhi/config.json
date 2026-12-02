@@ -1,5 +1,6 @@
 {
   "botName": "bot-abhi",
+  "contactDayTag": "D",
   "transport": "dual",
   "warmupHours": 0,
   "paidGroups": [
