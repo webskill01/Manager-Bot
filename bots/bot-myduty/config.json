@@ -1,5 +1,5 @@
 {
-  "_comment": "Free My Duty groups: ride forwarder + group ops only. Tracker profile = no crons, no reminders, no drip. No app sync (no APP_SYNC_URL in .env). Fill paidGroups with the My Duty group ids after linking (groups command).",
+  "_comment": "Not read while start.js runs forward-only (core/forwardOnly.js). Kept for when the bot gets group ops: point start.js back at core/index.js, add SHEET_ID etc.",
   "botName": "bot-myduty",
   "transport": "dual",
   "profile": "tracker",
