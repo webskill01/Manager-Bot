@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { daysFromToday, sleep, randomBetween, normalizePhone, resolveWhatsAppJid, isDelayActive, formatDate } from './globalConfig.js';
-import { removalDue, isAppFlow, loadContactLog, movedRemovalDue, liveOnApp } from './appFlow.js';
+import { removalDue, isAppFlow, loadContactLog, strayRemovalDue, liveOnApp } from './appFlow.js';
 
 // kicked.json { phone: iso } — who kickall removed, so a payment right after can send the link
 // back (appIntake.onPaid). Entries older than 2 days are dropped on each write.
@@ -19,9 +19,10 @@ function noteKicked(dir, phone) { const k = loadKicked(dir); k[String(phone)] = 
 const MIN_GAP_MS = 15 * 60 * 1000;
 const MAX_GAP_MS = 30 * 60 * 1000;
 
-// appRowOf(phone) -> the app membership row, groupsOf(phone) -> paid groups the last scan saw
-// them in. Both set (app sync on) -> the 9 AM run also clears lapsed MOVED rows (movedRemovalDue).
-export function createRemovalEngine(config, log, getSock, store, getBroadcastJids, notifyTelegram = null, { appRowOf = null, groupsOf = null } = {}) {
+// appRowOf(phone) -> the app membership row; getScan() -> the group scan (phones, groupsOf, free,
+// admins, appGroup); appPhoneOf(phone) -> the app number a WhatsApp number signed up with.
+// Both set (app sync on) -> the 9 AM run also clears lapsed strays (strayRemovalDue).
+export function createRemovalEngine(config, log, getSock, store, getBroadcastJids, notifyTelegram = null, { appRowOf = null, getScan = () => null, appPhoneOf = (p) => p } = {}) {
   const stateFile = path.join(config.botDir, 'removal-state.json');
 
   let _timeouts = [];
@@ -63,7 +64,8 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
         return !appOnly || isAppFlow(m, config);
       })
       .map(m => ({ ...m, daysOverdue: Math.abs(daysFromToday(m.billingDate)) }))
-      .concat(appOnly ? movedList(all) : [], appOnly ? queuedList() : [])
+      .concat(appOnly ? strayList(all) : [], appOnly ? queuedList() : [])
+      .filter((m, i, list) => list.findIndex(x => x.phone === m.phone) === i)
       .sort((a, b) => b.daysOverdue - a.daysOverdue);
   }
 
@@ -71,20 +73,36 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
   // with the next 9 AM removal (the file is consumed when that run starts). Each person leaves
   // only the groups listed. Skipped at their turn if they are ACTIVE here or live on the app.
   const queueFile = path.join(config.botDir, 'kick-queue.json');
-  const keep = () => new Set([...(config.allowedNumbers || []), ...(config.auditExclude || [])].map(normalizePhone));
+  const keep = () => new Set([...(config.allowedNumbers || []), ...(config.auditExclude || []), ...(config.trial?.whitelist || [])].map(normalizePhone));
   const queuedList = () => {
     let q = []; try { q = JSON.parse(fs.readFileSync(queueFile, 'utf8')); } catch { return []; }
     const k = keep();
     return q.filter(e => e?.phone && e.groups?.length && !k.has(normalizePhone(e.phone)))
       .map(e => ({ name: e.name || e.phone, phone: String(e.phone), groups: e.groups, queued: true, daysOverdue: 0 }));
   };
-  const queuedDue = (phone, fresh) => fresh?.status !== 'ACTIVE' && !liveOnApp(appRowOf?.(phone));
+  const queuedDue = (phone, fresh) => fresh?.status !== 'ACTIVE' && !liveOnApp(appRowOf?.(phone)) && !liveOnApp(appRowOf?.(appPhoneOf(phone)));
 
-  // Lapsed MOVED rows still sitting in this bot's groups. The sheet row stays MOVED.
-  const movedDue = (m) => !!(appRowOf && groupsOf && m && groupsOf(m.phone).length && movedRemovalDue(m, appRowOf(m.phone)));
-  const movedList = (all) => all.filter(movedDue).map(m => ({
-    ...m, moved: true, daysOverdue: Math.abs(daysFromToday(formatDate(appRowOf(m.phone).expiresAt))),
-  }));
+  // Lapsed app plans still sitting in this bot's paid or free groups with no ACTIVE row here.
+  // Sheet rows are left as they are. People in the app group belong to appGate's day-3 sweep.
+  const freeGroup = config.trial?.groupId;
+  const inFree = (phone) => !!(freeGroup && getScan()?.free?.().has(phone));
+  const strayGroups = (phone) => [...(getScan()?.groupsOf(phone) || []), ...(inFree(phone) ? [freeGroup] : [])];
+  const strayDue = (phone, row) => !!(appRowOf && getScan())
+    && !keep().has(phone) && !getScan().admins().has(phone)
+    && !(config.appGroupId && getScan().appGroup().has(phone))
+    && strayGroups(phone).length > 0
+    && strayRemovalDue(row, appRowOf(phone))
+    && !liveOnApp(appRowOf(appPhoneOf(phone)));
+  const strayList = (all) => {
+    const scan = getScan();
+    if (!appRowOf || !scan) return [];
+    const byPhone = new Map(all.map(m => [m.phone, m]));
+    const phones = new Set([...scan.phones().keys(), ...(scan.free?.() || [])]);
+    return [...phones].filter(p => strayDue(p, byPhone.get(p) || null)).map(p => ({
+      ...(byPhone.get(p) || { name: p, phone: p }), stray: true,
+      daysOverdue: Math.abs(daysFromToday(formatDate(appRowOf(p).expiresAt))),
+    }));
+  };
 
   // Telegram first, WhatsApp only as the fallback.
   //
@@ -107,9 +125,11 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
 
   // App-track members also leave config.appGroupId. appMoveEngine reuses this with just the
   // groups the scan saw someone in.
-  const groupsFor = (member) =>
-    (config.appGroupId && member && isAppFlow(member, config)
-      ? [...config.paidGroups, config.appGroupId, ...(config.appExtraGroups || [])] : config.paidGroups);
+  const groupsFor = (member) => [
+    ...(config.appGroupId && member && isAppFlow(member, config)
+      ? [...config.paidGroups, config.appGroupId, ...(config.appExtraGroups || [])] : config.paidGroups),
+    ...(member && isAppFlow(member, config) && inFree(member.phone) ? [freeGroup] : []),
+  ];
 
   async function removeMemberFromAllGroups(phone, groups = config.paidGroups) {
     const jid = `91${normalizePhone(phone)}@s.whatsapp.net`;
@@ -170,7 +190,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
       const fresh = store.findByPhone(member.phone);
       const isStillOverdue = (() => {
         if (member.queued) return queuedDue(member.phone, fresh);
-        if (member.moved) return movedDue(fresh);
+        if (member.stray) return strayDue(member.phone, fresh);
         if (!fresh || fresh.status !== 'ACTIVE') return false;
         if (isDelayActive(fresh)) return false; // delayed mid-run — skip until the delay expires
         // Same rule that put them on the list: an app payment since then moved their billing
@@ -180,8 +200,8 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
 
       if (!isStillOverdue) {
         const reason = member.queued ? (fresh?.status === 'ACTIVE' ? 'ACTIVE on the sheet now' : 'paying on the app now')
+          : member.stray ? (fresh?.status === 'ACTIVE' ? 'ACTIVE on the sheet now' : 'app renewed / left the groups')
           : !fresh ? 'no longer in sheet'
-          : member.moved ? (fresh.status === 'MOVED' ? 'app renewed / left the groups' : `now ${fresh.status}`)
           : fresh.status !== 'ACTIVE' ? `now ${fresh.status}`
           : isDelayActive(fresh) ? `delayed until ${fresh.delayUntil}`
           : 'renewed / no longer overdue';
@@ -199,7 +219,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
 
       log.info(`🚫 Kickall [${index + 1}/${state.members.length}]: ${member.name} (${member.phone})`);
 
-      const groups = member.queued ? member.groups : member.moved ? groupsOf(member.phone) : groupsFor(fresh);
+      const groups = member.queued ? member.groups : member.stray ? strayGroups(member.phone) : groupsFor(fresh);
       const { removedCount, interrupted } = await removeMemberFromAllGroups(member.phone, groups);
 
       // Socket dropped partway through this member's group loop — they were only partially
@@ -211,14 +231,14 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
         return;
       }
 
-      // A MOVED row stays MOVED: REMOVED would make app sync re-activate it here on renewal.
-      // A queued person with no row, or already REMOVED, has nothing to write.
+      // A stray's row stays as it is (a MOVED row turned REMOVED would make app sync re-activate
+      // it here on renewal). A queued person with no row, or already REMOVED, has nothing to write.
       if (member.queued) {
         if (fresh && fresh.status !== 'REMOVED' && fresh.status !== 'MOVED') {
           try { await store.update(member.phone, { status: 'REMOVED' }); }
           catch (err) { log.warn(`⚠️  Kickall store update failed [${member.name}]: ${err.message}`); }
         }
-      } else if (!member.moved) {
+      } else if (!member.stray) {
         try {
           await store.update(member.phone, { status: 'REMOVED' });
         } catch (err) {
@@ -234,7 +254,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
       saveState(state);
 
       await notify(
-        `🚫 Kickall [${index + 1}/${state.members.length}]: ${member.name} (${member.phone}) — removed from ${removedCount}/${groups.length} groups${member.moved ? ' (MOVED, app lapsed)' : ''}`
+        `🚫 Kickall [${index + 1}/${state.members.length}]: ${member.name} (${member.phone}) — removed from ${removedCount}/${groups.length} groups${member.stray ? ` (${fresh?.status || 'no row'}, app lapsed)` : ''}`
       );
 
       if (index + 1 < state.members.length) {
@@ -386,7 +406,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
       active: true,
       startedAt: new Date().toISOString(),
       members: list.map(m => ({ name: m.name, phone: m.phone, daysOverdue: m.daysOverdue, done: false,
-        ...(m.moved ? { moved: true } : {}), ...(m.queued ? { queued: true, groups: m.groups } : {}) })),
+        ...(m.stray ? { stray: true } : {}), ...(m.queued ? { queued: true, groups: m.groups } : {}) })),
       currentIndex: 0,
       totalRemoved: 0,
     };
@@ -396,7 +416,7 @@ export function createRemovalEngine(config, log, getSock, store, getBroadcastJid
 
     const avgGapMin = Math.round((MIN_GAP_MS + MAX_GAP_MS) / 2 / 60000);
     const estHours = ((list.length - 1) * avgGapMin / 60).toFixed(1);
-    const memberList = list.map((m, i) => `  ${i + 1}. ${m.name} (${m.phone}) — ${m.queued ? 'queued by you' : `${m.daysOverdue}d overdue`}${m.moved ? ' (MOVED, app lapsed)' : ''}`).join('\n');
+    const memberList = list.map((m, i) => `  ${i + 1}. ${m.name} (${m.phone}) — ${m.queued ? 'queued by you' : `${m.daysOverdue}d overdue`}${m.stray ? ` (${m.status || 'no row'}, app lapsed)` : ''}`).join('\n');
 
     return `🚫 Kickall started — ${list.length} members:\n${memberList}\n\nGap: 15–30 min per person\nEst. time: ~${estHours} hrs\nSend "stop kickall" to cancel.`;
   }

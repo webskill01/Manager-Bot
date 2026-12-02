@@ -169,41 +169,60 @@ test('kickall({ appOnly }) also runs the kick queue once, skipping anyone now pa
   fs.rmSync(botDir, { recursive: true, force: true });
 });
 
-// MOVED rows: the new bot only clears its own groups, so the old bot removes them from the
-// groups it still has them in once their app plan has been over 2+ days. Row stays MOVED.
-test('kickall({ appOnly }) removes lapsed MOVED people from the groups they are still in', async () => {
+// Strays: a lapsed app plan (2+ days) with no ACTIVE row here — MOVED, REMOVED, no row, a
+// SKIPPED row whose skip ended before the plan — leaves the paid and free groups it is in.
+// Rows stay as they are. Live (also via a linked app number), recent, skipped-ahead, app-group
+// members (appGate's) and admins stay.
+test('kickall({ appOnly }) removes lapsed app plans with no ACTIVE row from paid and free groups', async () => {
   const botDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rem-'));
-  const config = makeConfig(botDir);
+  const config = { ...makeConfig(botDir), appGroupId: 'app@g.us', trial: { groupId: 'free@g.us' } };
   const iso = (n) => new Date(Date.now() - n * 864e5).toISOString();
+  const row = (phone, status, billingDate = '01-01-2026') => ({ name: `N${phone.slice(-2)}`, phone, status, billingDate, delayUntil: '' });
   const members = [
-    { name: 'Lapsed', phone: '9000000001', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
-    { name: 'Live', phone: '9000000002', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
-    { name: 'JustEnded', phone: '9000000003', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
-    { name: 'NotInGroups', phone: '9000000004', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
-    { name: 'NoAppRow', phone: '9000000005', status: 'MOVED', billingDate: '01-01-2026', delayUntil: '' },
+    row('9000000001', 'MOVED'), row('9000000002', 'MOVED'), row('9000000003', 'MOVED'), row('9000000005', 'MOVED'),
+    row('9000000006', 'SKIPPED', '01-01-2026'),   // skip ended long before the plan → stray
+    row('9000000007', 'SKIPPED', '01-01-2099'),   // skipped past the plan → kept
+    row('9000000008', 'REMOVED'),
+    row('9000000011', 'PENDING_APP'),
   ];
   const app = new Map([
     ['9000000001', { status: 'expired', expiresAt: iso(3) }],
     ['9000000002', { status: 'active', expiresAt: iso(-10) }],
     ['9000000003', { status: 'expired', expiresAt: iso(0.5) }],
-    ['9000000004', { status: 'expired', expiresAt: iso(5) }],
+    ['9000000006', { status: 'expired', expiresAt: iso(4) }],
+    ['9000000007', { status: 'expired', expiresAt: iso(4) }],
+    ['9000000008', { status: 'expired', expiresAt: iso(4) }],
+    ['9000000009', { status: 'expired', expiresAt: iso(4) }],   // no row, free group only
+    ['9000000010', { status: 'expired', expiresAt: iso(4) }],   // in the app group → appGate's
+    ['9000000011', { status: 'expired', expiresAt: iso(4) }],   // linked to a live app number
+    ['8000000011', { status: 'active', expiresAt: iso(-20) }],
+    ['9000000012', { status: 'expired', expiresAt: iso(4) }],   // admin
   ]);
-  const inGroups = { '9000000001': ['g2@g.us'], '9000000002': ['g1@g.us'], '9000000003': ['g1@g.us'], '9000000005': ['g1@g.us'] };
+  const paid = { '9000000001': ['g2@g.us'], '9000000002': ['g1@g.us'], '9000000003': ['g1@g.us'], '9000000005': ['g1@g.us'],
+    '9000000006': ['g1@g.us'], '9000000007': ['g1@g.us'], '9000000010': ['g1@g.us'], '9000000011': ['g1@g.us'], '9000000012': ['g1@g.us'] };
+  const scan = {
+    phones: () => new Map(Object.keys(paid).map(p => [p, 1])), groupsOf: (p) => paid[p] || [],
+    free: () => new Set(['9000000001', '9000000009']), admins: () => new Set(['9000000012']), appGroup: () => new Set(['9000000010']),
+  };
   const store = makeStore(members);
   const removed = [];
   const sock = { user: { id: 'me' }, async groupParticipantsUpdate(g, [jid]) { removed.push(`${g} ${jid}`); } };
   const engine = createRemovalEngine(config, log, () => sock, store, () => [], null,
-    { appRowOf: (p) => app.get(p), groupsOf: (p) => inGroups[p] || [] });
+    { appRowOf: (p) => app.get(p), getScan: () => scan, appPhoneOf: (p) => (p === '9000000011' ? '8000000011' : p) });
 
   const reply = engine.kickall({ appOnly: true });
-  assert.match(reply, /Kickall started — 1 members/);
-  assert.match(reply, /Lapsed/);
+  assert.match(reply, /Kickall started — 3 members/);
+  for (const p of ['9000000001', '9000000006', '9000000009']) assert.match(reply, new RegExp(p));
+  assert.match(reply, /9000000009\) — 4d overdue \(no row, app lapsed\)/);
   await new Promise(r => setTimeout(r, 100));
-  assert.deepEqual(removed, ['g2@g.us 919000000001@s.whatsapp.net'], 'only the group they are in');
-  assert.equal(store.findByPhone('9000000001').status, 'MOVED', 'row stays MOVED');
-  // Without the app/scan hooks (app sync off) nobody MOVED is touched.
+  const first = removed[0].split(' ')[1];
+  const want = { '919000000001@s.whatsapp.net': ['g2@g.us', 'free@g.us'], '919000000006@s.whatsapp.net': ['g1@g.us'], '919000000009@s.whatsapp.net': ['free@g.us'] }[first];
+  assert.deepEqual(removed.map(r => r.split(' ')[0]), want, 'only the groups they are in, free group included');
+  assert.equal(store.findByPhone('9000000001').status, 'MOVED', 'row stays as it is');
+  assert.equal(store.findByPhone('9000000006').status, 'SKIPPED');
+  engine.stopKickall();
+  // Without the app/scan hooks (app sync off) no stray is touched.
   const bare = createRemovalEngine(makeConfig(botDir), log, () => sock, store, () => []);
   assert.match(bare.kickall({ appOnly: true }), /No expired app plans/);
-  engine.stopKickall();
   fs.rmSync(botDir, { recursive: true, force: true });
 });

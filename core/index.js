@@ -188,10 +188,10 @@ export async function startBot(config, log, authDir) {
   log.info(`✅ Sheet loaded: ${store.getAll().length} members in cache`);
 
   // appSync / groupScan are declared below; these run only at kick time, long after boot.
-  // Empty app snapshot (app down) → no row → nobody MOVED is removed.
+  // Empty app snapshot (app down) → no row → no stray is removed.
   const removalEngine = createRemovalEngine(config, log, getSock, store, getBroadcastJids,
     (t) => notifyTelegram(t, config.dripIds),
-    { appRowOf: (p) => appSync?.snapshot().get(p), groupsOf: (p) => groupScan?.groupsOf(p) || [] });
+    { appRowOf: (p) => appSync?.snapshot().get(p), getScan: () => groupScan, appPhoneOf: (p) => appIntake?.appPhoneOf(p) ?? p });
   const ghostEngine = createGhostRemovalEngine(config, log, getSock, store, broadcast);
 
   // EaseCab app → sheet, every app.pollSeconds. Sheet + Telegram only: it never touches

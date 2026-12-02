@@ -13,8 +13,9 @@ import { normalizePhone, randomBetween, sleep, formatDateTime } from './globalCo
 //
 // Also kept: which paid groups each phone is in (`groups`, so a removal only touches groups
 // the member is actually in), the group admins (never removed), and who is in
-// config.appGroupId (`appGroup`, read by appMoveEngine). The app group is scanned but does
-// not count towards `phones`, so the GROUPS tab means what it always did.
+// config.appGroupId (`appGroup`, read by appMoveEngine), and who is in the free group
+// config.trial.groupId (`free`, so a lapsed app plan is cleared from it too). Neither counts
+// towards `phones`, so the GROUPS tab means what it always did.
 export const TAB = 'GROUPS';
 export const SCAN_EVERY_MS = 6 * 60 * 60 * 1000;
 const BOOT_DELAY_MS = 10 * 60 * 1000;   // let the socket settle after a restart first
@@ -38,12 +39,13 @@ export function fromTab(rows) {
 
 export function createGroupScan({ config, log, getSock, sheet, warmingUp = () => false }) {
   const file = path.join(config.botDir || '.', 'group-scan.json');
-  let cache = { phones: new Map(), at: '', atMs: 0, hidden: 0, groups: new Map(), admins: new Set(), appGroup: new Set() };
+  let cache = { phones: new Map(), at: '', atMs: 0, hidden: 0, groups: new Map(), admins: new Set(), appGroup: new Set(), free: new Set() };
   try {
     const j = JSON.parse(fs.readFileSync(file, 'utf8'));
     cache = {
       phones: new Map(Object.entries(j.phones || {})), at: j.at || '', atMs: j.atMs || 0, hidden: j.hidden || 0,
       groups: new Map(Object.entries(j.groups || {})), admins: new Set(j.admins || []), appGroup: new Set(j.appGroup || []),
+      free: new Set(j.free || []),
     };
   } catch { /* first run */ }
   let running = false;
@@ -55,38 +57,40 @@ export function createGroupScan({ config, log, getSock, sheet, warmingUp = () =>
     if (warmingUp()) { log.info('🐣 Warm-up — skipped group scan'); return null; }
     running = true;
     try {
-      const phones = new Map(), groups = new Map(), admins = new Set(), appGroup = new Set();
-      const all = [...config.paidGroups, ...(config.appGroupId ? [config.appGroupId] : [])];
+      const phones = new Map(), groups = new Map(), admins = new Set(), appGroup = new Set(), free = new Set();
+      const freeId = config.trial?.groupId;
+      const all = [...config.paidGroups, ...(config.appGroupId ? [config.appGroupId] : []), ...(freeId ? [freeId] : [])];
       let hidden = 0, ok = 0;
       for (let i = 0; i < all.length; i++) {
         const gid = all[i];
-        const isApp = gid === config.appGroupId;
+        const isApp = gid === config.appGroupId, isFree = gid === freeId;
         try {
           const meta = await sock.groupMetadata(gid);
-          if (!isApp) ok++;
+          if (!isApp && !isFree) ok++;
           for (const p of meta.participants || []) {
             const ph = participantPhone(p);
-            if (!ph) { if (!isApp) hidden++; continue; }
+            if (!ph) { if (!isApp && !isFree) hidden++; continue; }
             if (p.admin) admins.add(ph);
             if (isApp) { appGroup.add(ph); continue; }
+            if (isFree) { free.add(ph); continue; }
             phones.set(ph, (phones.get(ph) || 0) + 1);
             groups.set(ph, [...(groups.get(ph) || []), gid]);
           }
-        } catch (err) { log.warn(`⚠️  Group scan: ${isApp ? 'app group' : `group ${i + 1}`} failed — ${err.message}`); }
+        } catch (err) { log.warn(`⚠️  Group scan: ${isApp ? 'app group' : isFree ? 'free group' : `group ${i + 1}`} failed — ${err.message}`); }
         if (i < all.length - 1) await sleep(randomBetween(4000, 8000));
       }
       // ponytail: any group failing keeps the old cache whole rather than writing a half list.
       // The app group is optional: a number not yet added there must not freeze the paid scan.
       if (ok < config.paidGroups.length) { log.warn(`👥 Group scan incomplete (${ok}/${config.paidGroups.length}) — kept the previous scan`); return null; }
-      cache = { phones, at: formatDateTime(new Date()), atMs: Date.now(), hidden, groups, admins, appGroup };
+      cache = { phones, at: formatDateTime(new Date()), atMs: Date.now(), hidden, groups, admins, appGroup, free };
       fs.writeFileSync(file, JSON.stringify({
         ...cache, phones: Object.fromEntries(phones), groups: Object.fromEntries(groups),
-        admins: [...admins], appGroup: [...appGroup],
+        admins: [...admins], appGroup: [...appGroup], free: [...free],
       }));
       try { await sheet.writeTab(TAB, toTab(phones, cache.at)); }
       catch (err) { log.warn(`⚠️  Group scan: ${TAB} tab write failed — ${err.message}`); }
       log.info(`👥 Group scan — ${phones.size} phones in ${config.paidGroups.length} group(s)` +
-        `${config.appGroupId ? `, ${appGroup.size} in the app group` : ''}${hidden ? `, ${hidden} hidden (LID)` : ''}`);
+        `${config.appGroupId ? `, ${appGroup.size} in the app group` : ''}${freeId ? `, ${free.size} in the free group` : ''}${hidden ? `, ${hidden} hidden (LID)` : ''}`);
       return cache;
     } finally { running = false; }
   }
@@ -99,6 +103,6 @@ export function createGroupScan({ config, log, getSock, sheet, warmingUp = () =>
 
   return {
     scan, start, phones: () => cache.phones, at: () => cache.at, atMs: () => cache.atMs, hidden: () => cache.hidden,
-    groupsOf: (phone) => cache.groups.get(phone) || [], admins: () => cache.admins, appGroup: () => cache.appGroup,
+    groupsOf: (phone) => cache.groups.get(phone) || [], admins: () => cache.admins, appGroup: () => cache.appGroup, free: () => cache.free,
   };
 }

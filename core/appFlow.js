@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { daysFromToday, formatDate, parseDate, todayStr } from './globalConfig.js';
+import { daysFromToday, formatDate, parseDate, todayStr, isDelayActive } from './globalConfig.js';
 
 // Two billing flows live side by side for the transition month.
 //
@@ -33,13 +33,22 @@ export function liveOnApp(row, nowIso = new Date().toISOString()) {
   return !!row && row.status === 'active' && !!row.expiresAt && row.expiresAt > nowIso;
 }
 
-// MOVED row: the bot it moved to (bot-nitin) reminds them and removes them, but only from its
-// own groups. This bot clears them out of its groups on the same day the app track would:
-// two days after the app plan ended. No app row → never paid there, not ours to judge.
-export function movedRemovalDue(member, appRow, today = todayStr()) {
-  if (member?.status !== 'MOVED' || !appRow?.expiresAt || liveOnApp(appRow)) return false;
-  const d = daysFromToday(formatDate(appRow.expiresAt), today);
-  return d !== null && d <= -2;
+// A lapsed app plan with no ACTIVE row on this bot (ACTIVE rows go through removalDue):
+// MOVED (the bot they moved to clears only its own groups), REMOVED, PENDING_APP, tracker
+// rows, or no row at all. Out of this bot's groups two days after the plan ended, like the
+// app track. Kept: delayed rows, and a SKIPPED row whose skip runs past the plan's end (the
+// operator's call). member may be null. No app row → never paid there, not ours to judge.
+export function strayRemovalDue(member, appRow, today = todayStr()) {
+  if (member?.status === 'ACTIVE' || !appRow?.expiresAt || liveOnApp(appRow)) return false;
+  if (member && isDelayActive(member)) return false;
+  const end = formatDate(appRow.expiresAt);
+  const d = daysFromToday(end, today);
+  if (d === null || d > -2) return false;
+  if (member?.status === 'SKIPPED') {
+    const skip = parseDate(member.billingDate), e = parseDate(end);
+    return !!(skip && e && skip < e);
+  }
+  return true;
 }
 
 export function isAppFlow(member, config, today = todayStr()) {

@@ -194,7 +194,8 @@ export function createAppGate({ config, log, getSock, groupScan, appSync, fleet,
     if (v === 'live' || v === 'grace') {
       log.info(`🚪 App gate: ${ph} is ${v} on the app now — not removed`);
     } else {
-      const groups = [gid, ...groupScan.groupsOf(ph), ...(config.appExtraGroups || [])];
+      const free = config.trial?.groupId && groupScan.free?.().has(ph) ? [config.trial.groupId] : [];
+      const groups = [gid, ...groupScan.groupsOf(ph), ...(config.appExtraGroups || []), ...free];
       const { removedCount, interrupted } = await removal.removeFromGroups(ph, groups);
       if (interrupted) return later(15 * 60 * 1000);
       log.info(`🚫 App gate: removed ${ph} from ${removedCount}/${groups.length} group(s) (${v})`);
