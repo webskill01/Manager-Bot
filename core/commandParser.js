@@ -65,11 +65,14 @@ export function isSlowCommand(text) {
 // All other args (billing day 1-31, amount 45) are max 2 digits — no collision.
 // Example: ['+91', '70158', '26065', '17'] → ['917015826065', '17']
 // Example: ['91151', '18954', '17']        → ['9115118954', '17']
-function mergePhoneFromStart(args) {
+export function mergePhoneFromStart(args) {
   if (args.length < 2) return args;
   const phoneParts = [];
   let i = 0;
-  while (i < args.length && (/^\+\d+$/.test(args[i]) || /^\d{3,}$/.test(args[i]))) {
+  // Stop once the number is whole (12 digits after +91, else 10): "+91 79869 19009 149 app"
+  // used to glue the 149 on and fail as an invalid number (02-12-2026).
+  const want = /^\+|^91$/.test(args[0]) ? 12 : 10;
+  while (i < args.length && (/^\+\d+$/.test(args[i]) || /^\d{3,}$/.test(args[i])) && phoneParts.join('').length < want) {
     phoneParts.push(args[i].replace(/\D/g, ''));
     i++;
   }
