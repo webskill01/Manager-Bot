@@ -25,7 +25,7 @@ export async function writeContact(sock, phone, fullName) {
 
 // One member's contact from their sheet row → the Telegram line to append to a reply.
 export async function saveMemberContact(sock, member, log) {
-  if (!member?.phone || !member.billingDate) return '';
+  if (!member?.phone || !member.billingDate || !String(member.name || '').trim()) return ''; // blank name would save "- DD"
   const label = contactLabel(member.name, member.billingDate, !!member.appPaidUntil);
   try {
     await saveContact(sock, member.phone, label);

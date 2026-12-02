@@ -120,16 +120,34 @@
     "reminder": [
       "SSA {name} Paaji ajj {date} nu tohada Malwa Travels group vich ik mahina pura hogya is mahine layi iste {fee}rs pay kardo ji 🙏",
       "SSA {name} paaji aaj {date} nu tohada Malwa Travels Group vich ik mahina pura hogya iss mahine lyi iste {fee}/- pay krdo ji 🙏🏻",
-      "Sat Sri Akal {name} paaji 🙏\n{date} nu tohada Malwa Travels group vich ik mahina pura ho gya\nIss mahine lyi {fee}rs pay kardo ji"
+      "Sat Sri Akal {name} paaji 🙏\n{date} nu tohada Malwa Travels group vich ik mahina pura ho gya\nIss mahine lyi {fee}rs pay kardo ji",
+      "Hanji {name} paaji 🙏\nTuhada Malwa Travels group da mahina {date} nu pura ho gya ji\nIss mahine layi {fee}rs pay karke das deo 🙏🏻",
+      "SSA {name} veerji 🙏🏻\n{date} nu tuhadi renew di date aa gyi ji\nUpar dite QR te {fee}rs pay kardo ji",
+      "Sat Sri Akal {name} paaji\nMalwa Travels groups da ik mahina pura ho gya ({date})\n{fee}rs pay karke screenshot bhej deo ji 🙏",
+      "{name} paaji SSA 🙏🏻\nTuhada mahina {date} nu pura ho gya si ji\nAgle mahine layi {fee}rs iste pay kardo",
+      "SSA {name} paaji 🙏\nRenew da time aa gya ji ({date})\nMalwa Travels layi {fee}rs QR te pay kardo ji",
+      "Hanji {name} veerji 🙏🏻\n{date} nu ik mahina pura ho gya ji\n{fee}rs pay kardo, main note kar lavanga 🙏",
+      "Sat Sri Akal {name} paaji 🙏🏻\nMalwa Travels group di date {date} si ji\nIste {fee}rs pay karke das deo ji"
     ],
     "overdue": [
       "Hanji paaji tuhada group vich ik mahina pura hogya ajj hi renew karke das deo 🚨🚨",
       "Hanji {name} paaji tuhada ik mahina {date} nu pura hogya, ajj hi renew karke das deo 🚨🚨",
-      "{name} paaji 🙏 tuhada mahina {date} nu pura ho gya si, ajj renew karke das deyo ji 🚨"
+      "{name} paaji 🙏 tuhada mahina {date} nu pura ho gya si, ajj renew karke das deyo ji 🚨",
+      "SSA {name} paaji 🙏\n🚨 Ajj last date aa ji, renew karke das deo",
+      "{name} veerji 🙏🏻\n🚨🚨 Renew pending aa ji, ajj kar deo ta groups chalde rehnge",
+      "Hanji {name} paaji\n🚨 Malwa Travels di renew di last date ajj hai ji 🙏",
+      "SSA {name} paaji 🙏🏻\n🚨 Tuhadi date {date} nu nikal gyi ji, ajj renew kar deo",
+      "{name} paaji 🙏\n🚨 Renew reh gya ji, ajj hi kardo 🙏🏻"
     ],
     "finalReminder": [
       "Hnji Veerji krna ji repay ?",
-      "Hnji {name} veerji, renew krna hai ji ?"
+      "Hnji {name} veerji, renew krna hai ji ?",
+      "{name} paaji, group chalu rakhna hai ji ?",
+      "Hanji {name} veerji, renew da ki karna ji ?",
+      "{name} paaji 🙏 renew karna hai ji ? das deo",
+      "Hanji {name} paaji, ajj last din aa ji renew da",
+      "{name} veerji, hje tak renew nahi hoya — karna hai ji ?",
+      "Hanji {name} paaji 🙏🏻 Malwa Travels group continue karna ji ?"
     ],
     "overdueConsolidated": "📋 OVERDUE MEMBERS ({count}):\n\n{list}\n\nReply: R[n]=Remove, S[n]=Skip, W[n]=Warn\nExample: R1 R2 S3",
     "appPitch": [
@@ -149,12 +167,17 @@
         "SSA {name} Paaji ajj tuhada ik mahina pura hogya hai, app te renew karke das deo ji\nGroups layi payment sirf app te 🙏",
         "Hanji {name} paaji, ajj tuhada app te groups da mahina pura hogya\nApp te renew karke das deo ji 🙏🏻",
         "SSA {name} paaji 🙏\nAjj ({date}) app plan pura hogya\nMalwa Travels groups chalde rehan layi app te hi renew karna ji 🙏🏻",
-        "SSA {name} Paaji, ajj last din aa app plan da\nApp te renew karke das deo ji, groups layi payment app te hi 🙏"
+        "SSA {name} Paaji, ajj last din aa app plan da\nApp te renew karke das deo ji, groups layi payment app te hi 🙏",
+        "Hanji {name} veerji 🙏🏻\nAjj ({date}) tuhada app plan pura ho reha ji\nMalwa Travels groups layi app te renew kar deo\nhttps://easecab.com/membership",
+        "SSA {name} paaji 🙏\nGroups da mahina ajj pura ho gya ji\nIs link ton app te renew karke das deo\neasecab.com/membership"
       ],
       "after": [
         "SSA {name} Paaji, kal tuhada app plan pura hogya si\nAjj app te renew kar deo ji, nahi ta kal ton groups band 🙏",
         "Hanji {name} paaji, app te renew hje baki aa ji\nMalwa Travels groups chalde rakhne ne ta ajj app te renew karo 🙏🏻",
-        "SSA {name} paaji 🙏\nAjj aakhri din aa app te renew karan da\nKal groups cho naam hat jaana ji 🙏🏻"
+        "SSA {name} paaji 🙏\nAjj aakhri din aa app te renew karan da\nKal groups cho naam hat jaana ji 🙏🏻",
+        "Hanji {name} paaji 🙏\nTuhada app plan {date} nu pura ho gya si\nAjj renew kardo, kal ton groups cho naam hat jaana\nhttps://easecab.com/membership",
+        "SSA {name} veerji 🙏🏻\nApp da renew hje baki aa ji\nGroups band hon ton pehla is link te renew kar deo\neasecab.com/membership",
+        "{name} paaji SSA 🙏\nKal app plan khatam ho gya si ji\nAjj aakhri mauka aa, app te renew kar deo ta groups chalde rehnge 🙏🏻"
       ]
     },
     "referralReminder": [

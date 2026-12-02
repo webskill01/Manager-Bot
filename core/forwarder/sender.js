@@ -10,6 +10,7 @@
 // against that instead of this copy.
 export const KNOWN_BRANDINGS = Object.freeze([
   '- 🚨 Forwarded Duty 🚨', '- 📢 Forward Duty 📢', '- 🚨 Forwarded ਡਿਊਟੀ 🚨',
+  '- 📢 Duty Forwarded 📢', '- 📢 Forwarded ਡਿਊਟੀ 📢', '- 🚨 Duty Forwarded 🚨', // nitin extras 02-12-2026
   '- 🚕 Forwarded Duty 🚕', '- 🚕 Duty Forwarded 🚕', '- 🚕 Forwarded ਡਿਊਟੀ 🚕',
   '- 🔔 Forwarded Duty 🔔', '- 🔔 Duty Forwarded 🔔', '- 🔔 Forwarded ਡਿਊਟੀ 🔔',
   '- 🚗 Forwarded Duty 🚗', '- 🚗 Duty Forwarded 🚗', '- 🚗 Forwarded ਡਿਊਟੀ 🚗',

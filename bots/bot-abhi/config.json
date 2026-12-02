@@ -159,13 +159,17 @@
         "Sat Sri Akal {name} paaji 🙏🏻\nAaj tohada ik mahina pura hogya hai, app te renew krke dss deyo ji\nSingh Travels groups lyi payment sirf app te 🙏🏻",
         "{name} paaji 🙏🏻\nAaj app te groups da mahina pura hogya\nApp te hi renew krke dss deyo ji 🙏🏻",
         "Sat Sri Akal {name} ji 🙏🏻\nTohada app plan aaj ({date}) pura hogya\nGroups chalde rehan lyi app te renew krdo ji 🙏🏻",
-        "{name} paaji Sat Sri Akal 🙏🏻\nAaj last din aa ji, app te renew krke dss deyo\nPayment app te hi krni, groups ohde naal 🙏🏻"
+        "{name} paaji Sat Sri Akal 🙏🏻\nAaj last din aa ji, app te renew krke dss deyo\nPayment app te hi krni, groups ohde naal 🙏🏻",
+        "Sat Sri Akal {name} veerji 🙏🏻\nAaj ({date}) tohada app plan pura ho reha ji\nSingh Travels groups lyi iss link te renew krdo\nhttps://easecab.com/membership",
+        "{name} paaji 🙏🏻\nGroups da mahina aaj pura hogya ji\nApp te renew krke dss deyo 👇\neasecab.com/membership"
       ],
       "after": [
         "Sat Sri Akal {name} paaji 🙏🏻\nKal tohada app plan pura hogya si\nAj app te renew krdo ji, nhi ta kal ton Singh Travels groups band 🙏🏻",
         "{name} paaji 🙏🏻\nApp te renew hje baki aa ji ({date} nu plan pura hoya)\nAj hi app te krdo, groups ohde naal chalde ne 🙏🏻",
         "Sat Sri Akal {name} ji 🙏🏻\nAj aakhri din aa ji app te renew krn da\nKal groups cho naam hat jana, app te renew krdo 🙏🏻",
-        "{name} paaji Sat Sri Akal 🙏🏻\nTohada app plan kal khatam hogya\nGroups lyi aj app te renew krke dss deyo ji 🙏🏻"
+        "{name} paaji Sat Sri Akal 🙏🏻\nTohada app plan kal khatam hogya\nGroups lyi aj app te renew krke dss deyo ji 🙏🏻",
+        "Sat Sri Akal {name} paaji 🙏🏻\nTohada app plan {date} nu pura hogya si\nAj renew krdo, kal ton groups cho naam hat jana\nhttps://easecab.com/membership",
+        "{name} veerji Sat Sri Akal 🙏🏻\nApp da renew hje baki aa ji\nGroups band hon ton pehla iss link te kr lo\neasecab.com/membership"
       ]
     }
   },
