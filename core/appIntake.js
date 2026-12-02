@@ -351,9 +351,14 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
     save(st);
   }
 
+  // 'append' = sent while this session was offline (a drop or a restart), delivered on
+  // reconnect — Rajdeep's template, 02-12-2026. Read those too, unless older than a day.
   const onUpsert = ({ messages, type }) => {
-    if (type !== 'notify') return;
-    for (const m of messages || []) handle(m).catch(err => log.warn(`⚠️  Intake: ${err.message}`));
+    if (type !== 'notify' && type !== 'append') return;
+    for (const m of messages || []) {
+      if (type === 'append' && Date.now() / 1000 - Number(m.messageTimestamp || 0) > 86400) continue;
+      handle(m).catch(err => log.warn(`⚠️  Intake: ${err.message}`));
+    }
   };
 
   return { handle, onUpsert, onPaid, manual, hasDm, auto, appPhoneOf, knows, link, remember };

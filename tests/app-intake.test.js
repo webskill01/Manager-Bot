@@ -191,3 +191,19 @@ test('template inside a disappearing-messages wrapper is still read', async () =
   await intake.handle({ key: { remoteJid: '919000000003@s.whatsapp.net' }, message: { ephemeralMessage: { message: { extendedTextMessage: { text } } } } });
   assert.deepEqual(looked, ['9000000003']);
 });
+
+test('onUpsert: offline templates (type append) are read; stale ones are not', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { createAppIntake } = await import('../core/appIntake.js');
+  const botDir = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-'));
+  const looked = [];
+  const intake = createAppIntake({
+    config: { botDir, botName: 'bot-nitin' }, log: { warn() {}, info() {} }, getSock: () => null,
+    appSync: { lookup: async (p) => { looked.push(p); return null; } }, fleet: null, store: null, notify: async () => {},
+  });
+  const msg = (phone, ageSec) => ({ key: { remoteJid: `91${phone}@s.whatsapp.net` }, messageTimestamp: Math.floor(Date.now() / 1000) - ageSec,
+    message: { conversation: `Hi\nName: R\nNumber: ${phone}` } });
+  intake.onUpsert({ type: 'append', messages: [msg('9000000004', 600), msg('9000000005', 3 * 86400)] });
+  await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual(looked, ['9000000004']);
+});
