@@ -4,6 +4,7 @@ import { normalizePhone, randomBetween, todayStr, formatDateTime, daysFromToday 
 import { liveOnApp } from './appFlow.js';
 import { appDate } from './appSync.js';
 import { writeContact } from './contacts.js';
+import { normalizeMessageContent } from '@whiskeysockets/baileys';
 
 // The join-request template app users send to the DM number ("…join request bhej di hai…
 // Name: X / Number: 98…", also in Punjabi and Hindi). Their message opens the chat from their
@@ -59,7 +60,12 @@ export function linkReply(name, link) {
   const open = pick(OPEN).replace(name ? '{n}' : / ?\{n\}/, name || '');
   return [`${open}, ${pick(LINE).toLowerCase()} 👇`, link, pick(CLOSE)].filter(Boolean).join('\n');
 }
-const textOf = (m) => m?.message?.conversation || m?.message?.extendedTextMessage?.text || '';
+// normalizeMessageContent unwraps disappearing-messages / view-once / edited wrappers: a chat
+// with disappearing messages on sent the template as ephemeralMessage and it went unread.
+const textOf = (m) => {
+  const c = normalizeMessageContent(m?.message);
+  return c?.conversation || c?.extendedTextMessage?.text || '';
+};
 const phoneOfJid = (jid) => String(jid || '').endsWith('@s.whatsapp.net')
   ? normalizePhone(jid.split('@')[0].split(':')[0]) : null;
 
