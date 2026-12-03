@@ -163,7 +163,7 @@ export async function startBot(config, log, authDir) {
     // socket keeps group ops and commands.
     // Only once the auth folder exists: the cutover is "move the aged number's auth there
     // and restart", with no config edit on the box.
-    if (config.dmSession && dmAuthExists(config)) { dmSocket = createDmSocket({ config, log }); dmSocket.connect(); }
+    if (config.dmSession && dmAuthExists(config)) { dmSocket = createDmSocket({ config, log, notify: (t) => notifyTelegram(t) }); dmSocket.connect(); }
     else if (config.dmSession) log.info('ℹ️  dmSession configured but no auth folder yet — DMs use the main socket');
     dripEngine = createDripEngine(
       config, log, store, reminderSender,
