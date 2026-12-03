@@ -308,6 +308,11 @@ export function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+// Group text that tags everyone with WhatsApp's own @all (Baileys mentionAll → contextInfo
+// .nonJidMentions). Adds "@all" on top unless the text already has it. Used by the trial
+// removal warning and bot-myduty's duty warning (operator, 03-12-2026).
+export const withAllTag = (text) => ({ text: /@all\b/i.test(text) ? text : `@all\n${text}`, mentionAll: true });
+
 export function normalizePhone(phone) {
   const digits = String(phone).replace(/\D/g, '');
   if (digits.length === 13 && digits.startsWith('091')) return digits.slice(3);

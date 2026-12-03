@@ -37,3 +37,9 @@ test('5 warnings a day: random, inside 9 AM-9 PM, at least an hour apart', () =>
     assert.ok(t.every((x, i) => i === 0 || x - t[i - 1] >= 60));
   }
 });
+
+test('withAllTag: adds @all once and sets mentionAll', async () => {
+  const { withAllTag } = await import('../core/globalConfig.js');
+  assert.deepEqual(withAllTag('Notice'), { text: '@all\nNotice', mentionAll: true });
+  assert.deepEqual(withAllTag('Hi\n@all\nbye'), { text: 'Hi\n@all\nbye', mentionAll: true });
+});

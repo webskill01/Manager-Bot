@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { randomBetween, sleep, normalizePhone } from './globalConfig.js';
+import { randomBetween, sleep, normalizePhone, withAllTag } from './globalConfig.js';
 
 export function createTrialRemovalEngine(config, log, getSock, notify, adminLids = new Set()) {
   const stateFile = path.join(config.botDir, 'trial-state.json');
@@ -75,7 +75,7 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
     if (!sock?.user) throw new Error('Socket not connected');
     const groupJid = tc.groupId;
 
-    await sock.sendMessage(groupJid, { text: tc.messages.warningText });
+    await sock.sendMessage(groupJid, withAllTag(tc.messages.warningText));
     await sleep(randomBetween(3000, 5000));
 
     const hasVideo = !!tc.messages.video?.path;

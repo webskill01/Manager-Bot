@@ -1,13 +1,14 @@
 // bot-myduty: members who post no duty in the group for `days` are removed (operator, 02-12-2026).
 // A post counts only if it reads as a duty (ride keywords + a phone number), the same gate the
 // forwarder uses, so "hi"/"ok" keep nobody in. A warning goes to the group `warningsPerDay`
-// times a day at random times 9 AM-9 PM; no tags, no DMs, no Telegram.
+// times a day at random times 9 AM-9 PM, tagged @all; no DMs, no Telegram.
 // Clock starts the first time the bot sees someone (deploy day for everyone already in), so
 // nobody is removed for silence the bot never saw.
 // ponytail: one group, one JSON file. Per-group state if a second group ever needs it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDutyPost } from './forwarder/fallback.js';
+import { withAllTag } from './globalConfig.js';
 
 const DAY = 86_400_000;
 const idsOf = (...jids) => jids.filter(Boolean).map(j => String(j).split('@')[0].split(':')[0]);
@@ -92,7 +93,7 @@ export function createDutyActivity({ botDir, settings = {}, getSock, log, warmin
       }
       if (state.warnAt.length && state.warnAt[0] <= minute) {
         while (state.warnAt.length && state.warnAt[0] <= minute) state.warnAt.shift();   // one send even if several passed
-        await sock.sendMessage(groupId, { text: settings.warningText || DEFAULT_WARNING });
+        await sock.sendMessage(groupId, withAllTag(settings.warningText || DEFAULT_WARNING));
         dirty = true;
         log.info(`📢 Duty-activity warning sent (${state.warnAt.length} more today)`);
       }
