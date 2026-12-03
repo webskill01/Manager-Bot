@@ -11,7 +11,12 @@
 //      or joined in the last 30. Those keep their own date. App-track members are skipped.
 //   2. REMOVED on the sheet but still in the groups: back to ACTIVE, so the ladder ends
 //      in kickall for them like for anyone else.
-//   3. SKIPPED (a skip lasts one month): back to ACTIVE.
+//   3. Tracker NEW / CALLED still in the groups: ACTIVE (operator, 03-12-2026: everyone in
+//      the groups goes on the queue). MOVED stays alone: those pay on the app.
+//   4. REMOVED on the sheet but still in the groups (as 2 used to be numbered).
+//   5. SKIPPED (a skip lasts one month): back to ACTIVE.
+//   6. In the groups but not on the sheet at all (not admins, free group, allowedNumbers):
+//      a new ACTIVE row, ADDED_BY "queue <date>", name blank.
 // Everyone else is left alone. A backup of the touched rows goes to backups/.
 //
 // The running bot caches the sheet and writes whole rows from that cache, so restart it
@@ -27,10 +32,10 @@ const within = (s, today, n) => { const d = daysFromToday(String(s || '').slice(
 
 // Pure: rows + set of in-group phones → [{ member, billingDate, status, was }] in send order.
 // contacted: phone → cycle (billing date) the drip already messaged them for (qr-sent.json).
-export function planQueue(rows, inGroups, { from, per = 10, today, contacted = {} }) {
+export function planQueue(rows, inGroups, { from, per = 10, today, contacted = {}, exclude = new Set() }) {
   const latest = new Map();
   for (const r of rows) if (!latest.has(r.phone) || r.rowIndex > latest.get(r.phone).rowIndex) latest.set(r.phone, r);
-  const tiers = [[], [], []];
+  const tiers = [[], [], [], [], []];
   for (const m of latest.values()) {
     // App-track members (APP_PAID_UNTIL set) are reminded by the app flow; their date is the plan's.
     if (!inGroups.has(m.phone) || m.appPaidUntil) continue;
@@ -43,8 +48,13 @@ export function planQueue(rows, inGroups, { from, per = 10, today, contacted = {
       // so a new date means msg1 + QR all over again. Leave them on their ladder.
       if (contacted[m.phone] && contacted[m.phone] === m.billingDate) continue;
       tiers[0].push(m);
-    } else if (m.status === 'REMOVED') tiers[1].push(m);
-    else if (m.status === 'SKIPPED') tiers[2].push(m);
+    } else if (m.status === 'NEW' || m.status === 'CALLED') tiers[1].push(m);
+    else if (m.status === 'REMOVED') tiers[2].push(m);
+    else if (m.status === 'SKIPPED') tiers[3].push(m);
+  }
+  for (const ph of inGroups) {
+    if (latest.has(ph) || exclude.has(ph)) continue;
+    tiers[4].push({ name: '', phone: ph, joinDate: today, status: 'NEW_ROW', renewals: 0, paidLast: 0, addedBy: `queue ${today}` });
   }
   const byDate = (a, b) => (parseDate(a.billingDate) || 0) - (parseDate(b.billingDate) || 0);
   const start = parseDate(from).getTime();
@@ -74,11 +84,16 @@ async function main() {
   const rows = await sheet.getAll();
   let contacted = {};
   try { contacted = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(dir, 'qr-sent.json'), 'utf8'))).map(([p, v]) => [p, v?.cycle])); } catch { /* none yet */ }
-  const plan = planQueue(rows, new Set(Object.keys(scan.phones)), { from, per, today, contacted });
+  // Never queued as new rows: group admins, the free group, the app group (app payers) and
+  // the bot's allowedNumbers.
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+  const exclude = new Set([...(scan.admins || []), ...(scan.free || []), ...(scan.appGroup || []),
+    ...(cfg.allowedNumbers || []).map(n => String(n).replace(/\D/g, '').slice(-10))]);
+  const plan = planQueue(rows, new Set(Object.keys(scan.phones)), { from, per, today, contacted, exclude });
 
   const count = (w) => plan.filter(p => p.was === w).length;
   console.log(`${bot}: ${plan.length} queued from ${from}, ${per}/day → last day ${plan.at(-1)?.billingDate || '-'}`);
-  console.log(`  ACTIVE ${count('ACTIVE')} · REMOVED-still-in-groups ${count('REMOVED')} · SKIPPED ${count('SKIPPED')}  (group scan ${scan.at})`);
+  console.log(`  ACTIVE ${count('ACTIVE')} · NEW/CALLED ${count('NEW') + count('CALLED')} · REMOVED-still-in-groups ${count('REMOVED')} · SKIPPED ${count('SKIPPED')} · not on sheet ${count('NEW_ROW')}  (group scan ${scan.at})`);
   for (const p of plan) console.log(`  ${p.billingDate}  ${p.member.phone}  ${p.was.padEnd(7)} was ${p.member.billingDate || '-'}  ${p.member.name}`);
   if (!apply) { console.log('\nDry run. Add --apply to write.'); return; }
 
@@ -86,9 +101,9 @@ async function main() {
   const backup = path.join(ROOT, 'backups', `${bot}-queue-${Date.now()}.json`);
   fs.writeFileSync(backup, JSON.stringify(plan.map(p => p.member), null, 1));
   const now = formatDateTime(new Date());
-  await sheet.batchUpdateRows(plan.map(p => ({
-    ...p.member, status: 'ACTIVE', billingDate: p.billingDate, delayUntil: '', lastUpdated: now,
-  })));
+  const upd = (p) => ({ ...p.member, status: 'ACTIVE', billingDate: p.billingDate, delayUntil: '', lastUpdated: now });
+  await sheet.batchUpdateRows(plan.filter(p => p.was !== 'NEW_ROW').map(upd));
+  await sheet.batchAppend(plan.filter(p => p.was === 'NEW_ROW').map(upd));
   console.log(`\n✅ ${plan.length} rows written. Backup: ${backup}\n   Now: pm2 restart ${bot}`);
 }
 

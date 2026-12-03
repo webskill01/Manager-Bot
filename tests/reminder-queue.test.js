@@ -29,3 +29,15 @@ test('reminder queue: members already messaged for their date keep it', () => {
   const plan = planQueue(rows, new Set(['a', 'b']), { from: '03-12-2026', per: 4, today: '02-12-2026', contacted: { a: '02-12-2026', b: '20-11-2026' } });
   assert.deepEqual(plan.map(p => p.member.phone), ['b']);
 });
+
+test('reminder queue: CALLED/NEW after ACTIVE, MOVED left, unknown group members become new rows last', () => {
+  const rows = [m(2, 'a', 'ACTIVE', '01-11-2026'), m(3, 'c', 'CALLED', ''), m(4, 'n', 'NEW', ''),
+    m(5, 'mv', 'MOVED', ''), m(6, 'r', 'REMOVED', '01-10-2026')];
+  const inG = new Set(['a', 'c', 'n', 'mv', 'r', 'x', 'adm']);
+  const plan = planQueue(rows, inG, { from: '04-12-2026', per: 10, today: '03-12-2026', exclude: new Set(['adm']) });
+  assert.deepEqual(plan.map(p => p.member.phone), ['a', 'c', 'n', 'r', 'x']);
+  const x = plan.at(-1);
+  assert.equal(x.was, 'NEW_ROW');
+  assert.equal(x.member.addedBy, 'queue 03-12-2026');
+  assert.equal(x.status, 'ACTIVE');
+});
