@@ -112,7 +112,7 @@ test('one ride to many groups counts as 1 toward the cap, not one per group', as
   assert.equal(third.reason, 'rateLimit');
 });
 
-test('pacing: busy feed is spread so 24h never reaches the daily cap', async () => {
+test('pacing: busy feed stays within the daily cap and never goes silent for an hour', async () => {
   const { sender, advance } = make();
   const sock = fakeSock();
   const limits = { hourly: 100, daily: 1200 };
@@ -123,6 +123,21 @@ test('pacing: busy feed is spread so 24h never reaches the daily cap', async () 
     hourly.push(n);
   }
   const usage = sender.usage();
-  assert.ok(usage.day < 1200, `last 24h ${usage.day}`);
-  assert.ok(hourly.slice(1).every((n) => n >= 40 && n <= 55), `never silent, ~49/h: ${hourly}`);
+  assert.ok(usage.day <= 1200 && usage.day >= 1100, `last 24h ${usage.day}`);
+  assert.ok(hourly.slice(1).every((n) => n >= 20), `never silent for an hour: ${hourly}`);
+});
+
+test('pacing: a quiet night is saved up, so a busy day can use most of the daily cap', async () => {
+  const { sender, advance } = make();
+  const sock = fakeSock();
+  const limits = { hourly: 100, daily: 1200 };
+  let total = 0;
+  for (let h = 0; h < 48; h++) {
+    const perHour = h % 24 < 8 ? 2 : 120;   // night: 2 rides/h, day: 2 a minute
+    for (let m = 0; m < perHour; m++) {
+      if ((await sender.send(() => sock, [g(1)], `r${h}-${m}`, 'L', [], limits)).sent && h >= 24) total++;
+      advance(3_600_000 / perHour);
+    }
+  }
+  assert.ok(total > 1000 && sender.usage().day <= 1200, `second day ${total}, last 24h ${sender.usage().day}`);
 });

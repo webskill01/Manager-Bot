@@ -40,7 +40,10 @@ export function applyBranding(text, own = [], random = Math.random) {
   return `${base}\n\n${own[Math.floor(random() * own.length)]}`;
 }
 
-const PACE_BURST = 20;   // rides allowed back to back after a quiet spell
+// Pace = daily/24 per hour; up to PACE_BURST unused rides are saved in quiet hours (night) for
+// busy ones. Was a 20-ride bucket refilled at (daily-20)/24h: the night's share was thrown away
+// and busy days stopped near 860/1200 (03-12-2026). The hourly and 24h caps still bind.
+const PACE_BURST = 400;
 
 const DEFAULTS = {
   limits: { hourly: 100, daily: 1200 },   // per bot, per ride
@@ -58,7 +61,8 @@ export function createSender({
 } = {}) {
   const c = { ...DEFAULTS, ...opts };
   const sent = { hourly: [], daily: [] };
-  const pace = { tokens: PACE_BURST, at: now() };
+  const pace = { tokens: 20, at: now() };   // small start: a restart also forgets the 24h count
+  let capWarnAt = -Infinity;
   const lastSend = new Map();
   const perTarget = new Map();   // jid → messages sent since start (panel stats)
   const breaker = { failures: 0, open: false };
@@ -69,11 +73,8 @@ export function createSender({
     sent.hourly = sent.hourly.filter((x) => t - x < 3_600_000);
     sent.daily = sent.daily.filter((x) => t - x < 86_400_000);
     if (sent.hourly.length >= limits.hourly || sent.daily.length >= limits.daily) return 'rateLimit';
-    // Pacing: a token bucket refilled at (daily - burst) per 24h, so no 24h window can reach
-    // the daily cap and the bot never goes silent for hours. Busy hours lose the extra
-    // rides instead; a short burst still gets through after a quiet spell.
-    const burst = Math.max(1, Math.min(PACE_BURST, limits.hourly, limits.daily - 1));
-    pace.tokens = Math.min(burst, pace.tokens + (t - pace.at) * (limits.daily - burst) / 86_400_000);
+    const burst = Math.max(1, Math.min(PACE_BURST, limits.daily - 1));
+    pace.tokens = Math.min(burst, pace.tokens + (t - pace.at) * limits.daily / 86_400_000);
     pace.at = t;
     if (pace.tokens < 1) return 'pace';
     pace.tokens--;
@@ -122,7 +123,7 @@ export function createSender({
   async function send(getSock, targets, rawText, label, brandingSuffixes = [], limits = c.limits) {
     if (breaker.open) return { sent: 0, total: targets.length, reason: 'breaker' };
     const limited = rateLimited(limits);
-    if (limited === 'rateLimit') log.warn(`⚠️  [fwd] rate limit hit (${limits.hourly}/h, ${limits.daily}/day)`);
+    if (limited === 'rateLimit' && now() - capWarnAt > 3_600_000 && (capWarnAt = now())) log.warn(`⚠️  [fwd] rate limit hit (${limits.hourly}/h, ${limits.daily}/day)`);
     if (limited) return { sent: 0, total: targets.length, reason: limited };   // 'pace' is routine: no log
 
     await sleep(between(...c.processingDelay));
