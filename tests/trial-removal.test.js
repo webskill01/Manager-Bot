@@ -190,3 +190,31 @@ test('batch: warning tagged @all and pinned 24h, then 5-7 removed', async () => 
   engine.stopCommand();
   fs.rmSync(botDir, { recursive: true, force: true });
 });
+
+test('group admins, the bot itself and operators are never removed', async () => {
+  const botDir = fs.mkdtempSync(path.join(os.tmpdir(), 'trial-'));
+  const config = makeConfig(botDir);
+  config.allowedNumbers = ['9111111111'];
+  const removed = [];
+  const participants = [
+    { id: '918000000001@s.whatsapp.net' },
+    { id: '918000000002@s.whatsapp.net', admin: 'admin' },
+    { id: '918000000003@s.whatsapp.net', admin: 'superadmin' },
+    { id: '919222222222@s.whatsapp.net' },          // the bot
+    { id: '555@lid', phoneNumber: '919111111111@s.whatsapp.net' }, // operator via LID
+  ];
+  const sock = {
+    user: { id: '919222222222:7@s.whatsapp.net' },
+    async groupMetadata() { return { participants: participants.filter(p => !removed.includes(p.id)) }; },
+    async sendMessage() {},
+    async groupParticipantsUpdate(_g, jids) { removed.push(jids[0]); },
+  };
+  const engine = createTrialRemovalEngine(config, log, () => sock, async () => {});
+  writeState(botDir, [{ scheduledAt: new Date(Date.now() - 1000).toISOString(), done: false }]);
+  engine.resume();
+  assert.ok(await waitFor(() => removed.length === 1));
+  await new Promise(r => setTimeout(r, 300));
+  assert.deepEqual(removed, ['918000000001@s.whatsapp.net']);
+  engine.stopCommand();
+  fs.rmSync(botDir, { recursive: true, force: true });
+});

@@ -42,7 +42,7 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
     if (jid.endsWith('@s.whatsapp.net')) {
       const digits = jid.replace('@s.whatsapp.net', '').replace(/\D/g, '');
       const phone10 = normalizePhone(digits);
-      return (tc.whitelist || []).some(w => normalizePhone(w) === phone10);
+      return [...(tc.whitelist || []), ...(config.allowedNumbers || [])].some(w => normalizePhone(w) === phone10);
     }
     if (jid.endsWith('@lid')) {
       const rawLid = jid.replace('@lid', '').split(':')[0];
@@ -57,11 +57,14 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
   // others — read both; a participant with neither is un-identifiable and left alone.
   // LID-addressed groups report p.id as @lid with the paired phone JID on p.phoneNumber:
   // honor the phone whitelist through it, or whitelisted members get kicked by their LID.
+  // Group admins, the bot itself and the bot's operators (allowedNumbers) are never kicked.
   function removableJids(participants) {
+    const me = getSock()?.user || {};
+    const self = [me.id, me.lid].filter(Boolean).map(j => String(j).split(/[:@]/)[0]);
     return (participants || [])
       .filter(p => {
         const id = p.jid || p.id || '';
-        if (!id || isWhitelisted(id)) return false;
+        if (!id || p.admin || self.includes(id.split(/[:@]/)[0]) || isWhitelisted(id)) return false;
         if (p.phoneNumber && isWhitelisted(p.phoneNumber)) return false;
         return true;
       })
