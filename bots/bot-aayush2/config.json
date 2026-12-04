@@ -65,13 +65,10 @@
       "9465232633",
       "9465571944"
     ],
-    "batchSize": 10,
-    "batchesPerDay": {
-      "min": 5,
-      "max": 7
-    },
+    "batchSize": { "min": 5, "max": 7 },
+    "batchesPerDay": { "min": 3, "max": 3 },
     "messages": {
-      "warningText": "*🔱 HAR HAR MAHADEV 🔱*\n\n🚨MEMBERS REMOVAL NOTICE🚨\n\nAb hum yeh group band kar rahe hai aur sabhi members ko remove kar rahe hai\n\nJo bhi bhai paid groups me join hona chahte hai vo message kare\n\n₹100 Me 2 Monthly Paid Groups hai Jisme 24×7\n\nAll Himachal and Uttrakhand Duties\n\nAll Punjab and Mix Duties\n\nShare ki jayegi\n\nJinko main group join karna hai woh mujhe message kare 🙏\n\n94655 71944",
+      "warningText": "*🔱 HAR HAR MAHADEV 🔱*\n\n🚨MEMBERS REMOVAL NOTICE🚨\n\nAb hum yeh group se sabhi members ko remove kar rahe hai , Ye group aap sabko humare group ka trial dikhane ke liye tha \n\nJo bhi bhai paid groups me join hona chahte hai vo message kare\n\n₹100 Me Monthly 2 Paid Groups hai Jisme 24×7 Bina Free & Exchange ke \n\nAll Himachal and Uttrakhand Duties\n\nAll Punjab and Mix Duties\n\nShare ki jayegi\n\nJinko ye group join karna hai woh mujhe message kare 🙏\n\n94655 71944",
       "image": {
         "path": "./trial-image.jpeg",
         "caption": "24x7 Duty \nNo free exchange\nOnly duty"

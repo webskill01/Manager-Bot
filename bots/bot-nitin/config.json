@@ -103,20 +103,13 @@
       "9464177279",
       "9464180617"
     ],
-    "batchSize": 10,
-    "batchesPerDay": {
-      "min": 3,
-      "max": 5
-    },
+    "batchSize": { "min": 5, "max": 7 },
+    "batchesPerDay": { "min": 3, "max": 3 },
     "messages": {
       "warningText": "🚨🚨⚠️ Important Notice Sare Members Layi ⚠️🚨🚨\n\nAjj ton sare free members group ton remove kite ja rahe ne.\n\nJede veer group ch continue rehna chaunde ne, oh apna \nName \nAddress\nId Proof share kar do\n\nMonthly charge ₹90 hovega te group 24/7 duty basis te chalega.\n\nApni details is no te share kro\n+91 94641 80617",
       "image": {
         "path": "./trial-image.jpeg",
         "caption": "ਕੇਵਲ *90*/- ਮਹੀਨੇ ਵਿਚ 12 ਅਲੱਗ ਅਲੱਗ ਸ਼ਹਿਰਾਂ ਦੇ ਗਰੁੱਪ ਜਿਸ ਵਿਚ ਕੇਵਲ ਉਸ ਹੀ ਸ਼ਹਿਰ ਦੀ ਡਿਊਟੀ *FORWARD* ਕਰਾਂਗੇ\n\nMessage me to get added in these groups 👇🏻👇🏻\n94641-80617"
-      },
-      "video": {
-        "path": "./trial-video.mp4",
-        "caption": "*800+ daily duty | No exchange No Free | 12 city wise group only 90/- per month* \n\nMessage Hi, to join\n94641-80617"
       }
     },
     "completionMessage": "✅ Trial removal cycle complete."

@@ -166,3 +166,27 @@ test('the first batch lands in the first slot of the window, not the middle of t
     fs.rmSync(botDir, { recursive: true, force: true });
   }
 });
+
+test('batch: warning tagged @all and pinned 24h, then 5-7 removed', async () => {
+  const botDir = fs.mkdtempSync(path.join(os.tmpdir(), 'trial-'));
+  const config = makeConfig(botDir);
+  config.trial.batchSize = { min: 5, max: 7 };
+  const participants = Array.from({ length: 20 }, (_, i) => ({ id: `9180000000${String(i).padStart(2, '0')}@s.whatsapp.net` }));
+  const removed = [], sent = [];
+  const sock = {
+    user: { id: 'me' },
+    async groupMetadata() { return { participants: participants.filter(p => !removed.includes(p.id)) }; },
+    async sendMessage(_g, m) { sent.push(m); return { key: { id: `k${sent.length}` } }; },
+    async groupParticipantsUpdate(_g, jids) { removed.push(jids[0]); },
+  };
+  const engine = createTrialRemovalEngine(config, log, () => sock, async () => {});
+  writeState(botDir, [{ scheduledAt: new Date(Date.now() - 1000).toISOString(), done: false }]);
+  engine.resume();
+  assert.ok(await waitFor(() => removed.length >= 5 && sent.length >= 2, 20000), `removed ${removed.length}`);
+  await new Promise(r => setTimeout(r, 200));
+  assert.ok(removed.length <= 7);
+  assert.deepEqual(sent[0], { text: '@all\nhi', mentionAll: true });
+  assert.deepEqual(sent[1], { pin: { id: 'k1' }, type: 1, time: 86400 });
+  engine.stopCommand();
+  fs.rmSync(botDir, { recursive: true, force: true });
+});

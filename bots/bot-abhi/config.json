@@ -63,11 +63,8 @@
       "917589414198",
       "7589988141"
     ],
-    "batchSize": 10,
-    "batchesPerDay": {
-      "min": 3,
-      "max": 5
-    },
+    "batchSize": { "min": 5, "max": 7 },
+    "batchesPerDay": { "min": 3, "max": 3 },
     "messages": {
       "warningText": "🚍 SINGH TRAVELS 🚍\n\n🚨 FREE MEMBERS REMOVED 🚨\n\n@all\naaj ton SINGH TRAVELS (ONLY DUTY) group monthly paid hogeya hai.\n\nJo vi veer group vich rehna chaunde ne, kirpa karke apna:\n\n✅ Name\n✅ ID Proof\n\nmennu share karo ji.\n\n💰 Monthly Fee: ₹100/- Only\n\n📌 Groups Available:\n\n1️⃣ Chandigarh Duty\n2️⃣ Delhi Duty\n3️⃣ All Area Mixed Duty\n\n📢 Duties 24/7 share kitiyan jaan gian.\n\n➕ Group vich add hon layi message karo:\n\n📞 9465995696\n📞 9465805369",
       "image": {

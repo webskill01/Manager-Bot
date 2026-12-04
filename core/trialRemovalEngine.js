@@ -70,23 +70,28 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
 
   // ── Message sending ───────────────────────────────────────────────────────
 
-  async function sendBatchMessages(batchIndex) {
+  // Warning text tagged @all, then the image with its caption (operator, 04-12-2026: no
+  // video any more). The day's first warning is pinned for 24h; pinning needs admin, a
+  // failure is logged and the batch goes on.
+  async function sendBatchMessages() {
     const sock = getSock();
     if (!sock?.user) throw new Error('Socket not connected');
     const groupJid = tc.groupId;
 
-    await sock.sendMessage(groupJid, withAllTag(tc.messages.warningText));
+    const sent = await sock.sendMessage(groupJid, withAllTag(tc.messages.warningText));
+    const today = new Date().toDateString();   // TZ=Asia/Kolkata (ecosystem)
+    const st = loadState();
+    if (st && st.pinnedDay !== today && sent?.key) {
+      try {
+        await sleep(randomBetween(2000, 4000));
+        await sock.sendMessage(groupJid, { pin: sent.key, type: 1, time: 86400 });
+        st.pinnedDay = today; saveState(st);
+        log.info('📌 Trial warning pinned for 24h');
+      } catch (err) { log.warn(`⚠️  Pin failed: ${err.message}`); }
+    }
     await sleep(randomBetween(3000, 5000));
 
-    const hasVideo = !!tc.messages.video?.path;
-    const hasImage = !!tc.messages.image?.path;
-    // Alternate video/image by batch index parity — even=video, odd=image
-    const useVideo = hasVideo && (!hasImage || batchIndex % 2 === 0);
-
-    if (useVideo) {
-      const videoBuffer = fs.readFileSync(path.resolve(config.botDir, tc.messages.video.path));
-      await sock.sendMessage(groupJid, { video: videoBuffer, caption: tc.messages.video.caption || '' });
-    } else if (hasImage) {
+    if (tc.messages.image?.path) {
       const imageBuffer = fs.readFileSync(path.resolve(config.botDir, tc.messages.image.path));
       await sock.sendMessage(groupJid, { image: imageBuffer, caption: tc.messages.image.caption || '' });
     }
@@ -147,12 +152,14 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
       }
 
       try {
-        await sendBatchMessages(batchIndex);
+        await sendBatchMessages();
       } catch (err) {
         log.warn(`⚠️  Batch messages failed (continuing with removal): ${err.message}`);
       }
 
-      const batchSize = Math.min(tc.batchSize || 10, removable.length);
+      // batchSize: a number, or { min, max } drawn per batch (5-7 since 04-12-2026).
+      const bs = tc.batchSize;
+      const batchSize = Math.min(typeof bs === 'object' ? randomBetween(bs.min, bs.max) : (bs || 10), removable.length);
       const toRemove = [...removable].sort(() => Math.random() - 0.5).slice(0, batchSize);
 
       let removed = 0;
@@ -222,7 +229,7 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
   // available 10am–10pm IST window and persists + schedules them.
 
   async function scheduleNextDay(accumulatedRemoved) {
-    const count = randomBetween(tc.batchesPerDay?.min ?? 3, tc.batchesPerDay?.max ?? 5);
+    const count = randomBetween(tc.batchesPerDay?.min ?? 3, tc.batchesPerDay?.max ?? 3);
     const times = generateBatchTimes(count);
     const state = {
       active: true,
@@ -280,8 +287,8 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
 
   function generateBatchTimes(count) {
     const IST_OFFSET_MS  = 5.5 * 60 * 60 * 1000;   // UTC+5:30
-    const WINDOW_START_H = 10 * 60 * 60 * 1000;     // 10:00 as ms since midnight
-    const WINDOW_END_H   = 22 * 60 * 60 * 1000;     // 22:00 as ms since midnight
+    const WINDOW_START_H = 9 * 60 * 60 * 1000;      // 09:00 as ms since midnight
+    const WINDOW_END_H   = 21 * 60 * 60 * 1000;     // 21:00 as ms since midnight
     const minGapMs       = 90 * 60 * 1000;           // ≥90 min between batches
     const minFirstMs     = 20 * 60 * 1000;           // first batch ≥ 20 min from now
 
@@ -346,7 +353,7 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
       return '⚠️ Removal cycle already running. Send "stop removal" to cancel first.';
     }
 
-    const count = randomBetween(tc.batchesPerDay?.min ?? 3, tc.batchesPerDay?.max ?? 5);
+    const count = randomBetween(tc.batchesPerDay?.min ?? 3, tc.batchesPerDay?.max ?? 3);
     const times = generateBatchTimes(count);
     const state = {
       active: true,
@@ -364,7 +371,7 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
       return `  ${i + 1}. ${t}`;
     }).join('\n');
 
-    return `✅ Trial removal started — ${count} batches today:\n${timeLabels}\n\nEach batch sends warning + media then removes ~${tc.batchSize || 10} random members.\nSend "stop removal" to cancel.`;
+    return `✅ Trial removal started — ${count} batches today:\n${timeLabels}\n\nEach batch sends the warning (@all, first one pinned 24h) + image, then removes ${typeof tc.batchSize === 'object' ? `${tc.batchSize.min}-${tc.batchSize.max}` : tc.batchSize || 10} random members.\nSend "stop removal" to cancel.`;
   }
 
   function stopCommand() {
