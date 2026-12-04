@@ -13,10 +13,10 @@
   "drip": {
     "mode": "auto",
     "flex": true,
-    "startHour": 4,
-    "softStartHour": 5,
-    "endHour": 23,
-    "perHour": 3,
+    "startHour": 7,
+    "softStartHour": 7,
+    "endHour": 21,
+    "perHour": 1,
     "gapFloorMs": 300000,
     "firstDelayMaxMs": 900000
   },
@@ -131,7 +131,7 @@
     "eveningSummary": "0 22 * * *",
     "timezone": "Asia/Kolkata",
     "jitterMaxMinutes": 20,
-    "dripArm": "0 4 * * *"
+    "dripArm": "0 7 * * *"
   },
   "messages": {
     "groupReminder": "Sat Sri Akal ji 🙏🏻 Aaj {date} nu ehna members da ik mahina pura ho gya — upar dite QR te 90 pay karke dss deyo ji 🙏🏻:",

@@ -12,16 +12,12 @@
   "split": {
     "shares": [
       {
-        "label": "Abhinav",
+        "label": "Nitin",
         "percent": 50
       },
       {
-        "label": "Nitin",
-        "percent": 25
-      },
-      {
         "label": "Tanishq",
-        "percent": 25
+        "percent": 50
       }
     ]
   },
@@ -80,13 +76,13 @@
     "8725871944"
   ],
   "dripIds": [
-    "5290581049"
+    "5332135237"
   ],
   "reportIds": [
     "5332135237",
     "7985971941"
   ],
-  "_disabledTelegramIds": ["5932459548"],
+  "_disabledTelegramIds": ["5932459548", "5290581049"],
   "drip": {
     "mode": "auto",
     "startHour": 9,
@@ -94,7 +90,6 @@
   },
   "allowedTelegramIds": [
     "5332135237",
-    "5290581049",
     "7985971941"
   ],
   "schedule": {

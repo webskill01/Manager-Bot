@@ -182,16 +182,19 @@ test('the split sums back to the total at every shape', () => {
 });
 
 // ─── the shipped configs ────────────────────────────────────────────────────────
-test('bot-aayush2 splits 50-50 and bot-nitin drips flex 4:00-23:00', () => {
+test('bot-aayush2 and bot-abhi split 50-50, bot-nitin drips flex 7:00-21:00', () => {
   const dir = path.join(import.meta.dirname, '..', 'bots');
   const aayush = JSON.parse(fs.readFileSync(path.join(dir, 'bot-aayush2', 'config.json'), 'utf8'));
   assert.deepEqual(aayush.split.shares.map(s => [s.label, s.percent]),
     [['Nitin', 50], ['Tanishq', 50]]);
+  const abhi = JSON.parse(fs.readFileSync(path.join(dir, 'bot-abhi', 'config.json'), 'utf8'));
+  assert.deepEqual(abhi.split.shares.map(s => [s.label, s.percent]),
+    [['Nitin', 50], ['Tanishq', 50]]);
 
   const nitin = JSON.parse(fs.readFileSync(path.join(dir, 'bot-nitin', 'config.json'), 'utf8'));
   assert.equal(nitin.drip.flex, true);
-  assert.equal(nitin.drip.startHour, 4);
-  assert.equal(nitin.drip.endHour, 23);
+  assert.equal(nitin.drip.startHour, 7);
+  assert.equal(nitin.drip.endHour, 21);
   // Arming after the window opens throws that hour away; arming before it makes the engine hold.
   assert.equal(nitin.schedule.dripArm, `0 ${nitin.drip.startHour} * * *`);
 });
