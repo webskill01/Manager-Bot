@@ -843,7 +843,9 @@ export async function startBot(config, log, authDir) {
         // Fresh links wait warmupHours before engines and forwarding start; this ends it now.
         endWarmup() {
           const m = path.join(authDir, 'linked-at.json');
-          if (fs.existsSync(m)) fs.renameSync(m, `${m}.bak-warmup-skipped`);
+          // Overwrite, don't delete: after an in-process re-link registeredAtLoad stays false,
+          // so a missing marker got re-stamped on the very next connect and warm-up restarted.
+          fs.writeFileSync(m, JSON.stringify({ linkedAt: 0, skippedAt: Date.now() }));
           log.warn('🛠️  [admin] warm-up ended from the panel — reconnecting so engines start');
           this.reconnect();
         },

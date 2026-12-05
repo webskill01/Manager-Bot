@@ -40,3 +40,13 @@ test('wiping the auth dir resets the clock (re-link = fresh warm-up)', () => {
   markLinkedAt(dir, 456);
   assert.equal(getLinkedAt(dir), 456);
 });
+// endWarmup writes { linkedAt: 0 }: it must end warm-up AND survive the next connect's markLinkedAt.
+test('a skipped warm-up stays skipped across reconnects', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'warm-'));
+  markLinkedAt(dir);
+  assert.equal(inWarmup(dir, 72), true);
+  fs.writeFileSync(path.join(dir, 'linked-at.json'), JSON.stringify({ linkedAt: 0, skippedAt: Date.now() }));
+  markLinkedAt(dir);   // what the 'open' handler does after an in-process re-link
+  assert.equal(inWarmup(dir, 72), false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
