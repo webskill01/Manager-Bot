@@ -69,9 +69,9 @@ test('an empty batch means the day is done', () => {
 });
 
 test('every row carries a wa.me link with the message pre-typed', () => {
-  const [row] = buildDripBatch({ members: [member('DueA', '9000000001', 0)], config: cfg, pushed: [] });
+  const [row] = buildDripBatch({ members: [member('dilpreet SINGH', '9000000001', 0)], config: cfg, pushed: [] });
   assert.ok(row.link.startsWith('https://wa.me/919000000001?text='));
-  assert.ok(decodeURIComponent(row.link.split('?text=')[1]).includes('DueA'));
+  assert.ok(decodeURIComponent(row.link.split('?text=')[1]).includes('Dilpreet Singh'));
 });
 
 test('one member cannot appear twice in a batch via two cohorts', () => {

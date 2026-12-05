@@ -1,5 +1,5 @@
 import {
-  daysFromToday, todayStr, friendlyDate, isDelayActive, renewedOn, parseDate,
+  daysFromToday, todayStr, friendlyDate, properName, isDelayActive, renewedOn, parseDate,
   getReferralsInBillingPeriod, chunkByChars, MAX_CHARS_PER_MSG, pickVariant,
 } from './globalConfig.js';
 import { isAppFlow, appCohort, isBacklog, ladderDate } from './appFlow.js';
@@ -33,10 +33,13 @@ export function pickStage(overdueDays, config) {
 
 // Templates write the price as {fee}, so a price change is a config number, not ten edits.
 // Global replace: a template naming the member twice must not send a literal "{name}".
+// Name is title-cased ("sunny" → "Sunny"); a blank name (queue rows for numbers not on the
+// sheet) drops out without leaving "Sat Sri Akal  paaji" double spaces behind.
 const fill = (text, m, fee) => text
-  .replace(/\{name\}/g, m.name)
+  .replace(/\{name\}/g, properName(m.name))
   .replace(/\{date\}/g, friendlyDate(m.billingDate))
-  .replace(/\{fee\}/g, String(fee));
+  .replace(/\{fee\}/g, String(fee))
+  .replace(/ {2,}/g, ' ').replace(/^ +| +$/gm, '');
 
 // Each message may be a string or an array of variants — see pickVariant. The pick is keyed
 // keyed on the row's position in the list, so the wordings rotate 1-2-3-1-2-3 instead of
