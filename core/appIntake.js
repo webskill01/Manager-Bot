@@ -80,6 +80,7 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
   const saveContact = writeContact;
 
   const lastNote = new Map();   // app phone → "date|note" last sent to Telegram
+  const pendingReply = new Set();   // reply timers in flight: a resend inside the 1-5 min wait books no second one
 
   async function handle(msg) {
     if (msg?.key?.fromMe || !String(msg?.key?.remoteJid || '').match(/@(s\.whatsapp\.net|lid)$/)) return;
@@ -99,19 +100,25 @@ export function createAppIntake({ config, log, getSock, appSync, fleet, store, n
 
     // Reply first (in their chat, whatever the app says), at most once a day per person.
     const replyKey = sender || msg.key.remoteJid;
-    if (st.replied[replyKey] !== todayStr()) {
-      st.replied[replyKey] = todayStr();
-      save(st);
+    // Marked replied only once a reply really went out: a failed app lookup (link due but
+    // unknown) or a dropped socket used to burn the day's one reply silently (Aman, 05-12-2026).
+    if (st.replied[replyKey] !== todayStr() && !pendingReply.has(replyKey)) {
+      pendingReply.add(replyKey);
       const jid = msg.key.remoteJid;
       setTimeout(async () => {
         try {
           // Paid on the app → the group link (their request from this chat is then approved).
-          let row = null;
-          if (config.appGroupLink) row = await appSync.lookup(tpl.phone).catch(() => null);
-          const text = liveOnApp(row) ? linkReply(firstName(row.name || tpl.name || msg.pushName), config.appGroupLink) : pick(REPLIES);
-          await getSock()?.sendMessage(jid, { text });
+          const row = config.appGroupLink ? await appSync.lookup(tpl.phone) : null;
+          const live = liveOnApp(row);
+          const text = live ? linkReply(firstName(row.name || tpl.name || msg.pushName), config.appGroupLink) : pick(REPLIES);
+          const sock = getSock();
+          if (!sock) throw new Error('WhatsApp not connected');
+          await sock.sendMessage(jid, { text });
+          const s2 = load(); s2.replied[replyKey] = todayStr(); save(s2);
+          log.info(`↩️  Intake reply → ${tpl.phone}: ${live ? 'group link' : 'ack'}`);
         }
-        catch (err) { log.warn(`⚠️  Intake reply failed: ${err.message}`); }
+        catch (err) { log.warn(`⚠️  Intake reply to ${tpl.phone} failed (retries on their next DM): ${err.message}`); }
+        finally { pendingReply.delete(replyKey); }
       }, randomBetween(60_000, 300_000)).unref?.();
     }
 
