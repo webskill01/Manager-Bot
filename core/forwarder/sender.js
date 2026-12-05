@@ -63,6 +63,7 @@ export function createSender({
   const sent = { hourly: [], daily: [] };
   const pace = { tokens: 20, at: now() };   // small start: a restart also forgets the 24h count
   let capWarnAt = -Infinity;
+  let lastSentAt = null;   // panel: "last ride" used to mean last RECEIVED, which kept ticking at the cap
   const lastSend = new Map();
   const perTarget = new Map();   // jid → messages sent since start (panel stats)
   const breaker = { failures: 0, open: false };
@@ -161,6 +162,7 @@ export function createSender({
         lastSend.delete(jid);
       }
     }
+    if (ok) lastSentAt = now();
     log.info(`📤 [fwd] ${label}: ${ok}/${order.length}`);
     return { sent: ok, total: order.length };
   }
@@ -172,7 +174,9 @@ export function createSender({
     const day = sent.daily.filter((x) => t - x < 86_400_000);
     const byHour = Array(24).fill(0);
     for (const x of day) byHour[23 - Math.floor((t - x) / 3_600_000)]++;
-    return { hour: day.filter((x) => t - x < 3_600_000).length, day: day.length, byHour, perTarget: Object.fromEntries(perTarget) };
+    // The 24h limit is a rolling window: at the cap a ride still goes out each time one from
+    // 24h ago ages off. byHour[0] is the hour that ages off next, so it is the next hour's room.
+    return { hour: day.filter((x) => t - x < 3_600_000).length, day: day.length, byHour, rollOff: byHour[0], lastSentAt, perTarget: Object.fromEntries(perTarget) };
   }
 
   return { send, breaker, usage };

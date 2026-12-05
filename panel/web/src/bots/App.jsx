@@ -24,9 +24,12 @@ function health(b) {
   if (s.warmingUp) return ['Warm-up', 'amber'];
   return ['Online', 'green'];
 }
-function feed(f) {
+const capped = (f, set) => (f?.usage?.day || 0) >= (set?.limits?.daily || 1200);
+
+function feed(f, set) {
   if (!f?.enabled) return ['Forwarding off', 'gray'];
   if (f.paused) return ['Paused', 'amber'];
+  if (capped(f, set)) return ['24h limit · rolling', 'amber'];
   if (f.fallback) return ['Fallback · own groups', 'amber'];
   if (f.stream?.connected) return ['App feed live', 'blue'];
   return ['Feed connecting', 'amber'];
@@ -208,7 +211,8 @@ function BotCard({ bot, onOpen, onChanged }) {
     );
   }
   const s = bot.state, f = s.forwarding || {}, set = s.settings || {}, u = f.usage || {};
-  const [fl, ftone] = feed(f);
+  const [fl, ftone] = feed(f, set);
+  const atCap = capped(f, set);
   const needsLink = s.loggedOut || s.waitingForQr;
   const skipped = Object.values(f.skipped || {}).reduce((a, b) => a + b, 0);
   return (
@@ -237,6 +241,11 @@ function BotCard({ bot, onOpen, onChanged }) {
         <Meter label="This hour" value={u.hour || 0} max={set.limits?.hourly || 100} />
         <Meter label="Last 24h" value={u.day || 0} max={set.limits?.daily || 1200} />
       </div>
+      {atCap && (
+        <p className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-ink-60 px-3 py-2">
+          <b className="text-ink">24h limit reached — still forwarding, slowly.</b> The limit counts the last 24 hours, so a ride goes out each time one from 24h ago drops off: about <b className="text-ink">{num(u.rollOff || 0)}</b> in the next hour. Raise “Rides / day” in Manage to send more.
+        </p>
+      )}
       <Bars data={u.byHour} />
 
       <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center">
@@ -246,7 +255,7 @@ function BotCard({ bot, onOpen, onChanged }) {
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-ink-60">
-        <span>Last ride {f.lastRideAt ? ago(new Date(f.lastRideAt)) : '—'}{f.errors ? <span className="text-bad"> · {f.errors} errors</span> : null}</span>
+        <span>Last sent {u.lastSentAt ? ago(new Date(u.lastSentAt)) : '—'} · last received {f.lastRideAt ? ago(new Date(f.lastRideAt)) : '—'}{f.errors ? <span className="text-bad"> · {f.errors} errors</span> : null}</span>
         <Button variant="secondary" size="sm" className="h-10 sm:h-8 w-full sm:w-auto" onClick={onOpen}>Manage</Button>
       </div>
     </Card>
