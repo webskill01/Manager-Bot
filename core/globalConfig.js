@@ -313,6 +313,13 @@ export function sleep(ms) {
 // removal warning and bot-myduty's duty warning (operator, 03-12-2026).
 export const withAllTag = (text) => ({ text: /@all\b/i.test(text) ? text : `@all\n${text}`, mentionAll: true });
 
+// Member names as the sheet and contacts store them: "GURPREET singh" → "Gurpreet Singh".
+// Every word capitalised after a space, hyphen or dot ("r.k. sharma" → "R.K. Sharma").
+export function properName(raw) {
+  return String(raw ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+    .replace(/(^|[\s\-.])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());
+}
+
 export function normalizePhone(phone) {
   const digits = String(phone).replace(/\D/g, '');
   if (digits.length === 13 && digits.startsWith('091')) return digits.slice(3);

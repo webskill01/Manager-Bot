@@ -1,4 +1,4 @@
-import { randomBetween } from './globalConfig.js';
+import { randomBetween, properName } from './globalConfig.js';
 
 // WhatsApp contact names the bots save, so the operator sees at a glance who is what:
 //   group member  → "Name - DD"     (DD = billing day)
@@ -6,8 +6,9 @@ import { randomBetween } from './globalConfig.js';
 //   dayTag (config.contactDayTag, bot-nitin "D") → group member "Name - 2 D", the operator's own style
 export function contactLabel(name, billingDate, app = false, tag = '', dayTag = '') {
   const day = String(billingDate || '').slice(0, 2);
-  if (!app && dayTag) return `${String(name || '').trim()} - ${Number(day)} ${dayTag}`;
-  return `${String(name || '').trim()} - ${day}${app ? ' EC' : ''}${app && tag ? ` ${tag}` : ''}`;
+  name = properName(name);   // old sheet rows can still be ALL CAPS / all small
+  if (!app && dayTag) return `${name} - ${Number(day)} ${dayTag}`;
+  return `${name} - ${day}${app ? ' EC' : ''}${app && tag ? ` ${tag}` : ''}`;
 }
 
 // WhatsApp-only contact: never written to the phone's own address book (operator's choice).

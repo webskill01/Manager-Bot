@@ -1,4 +1,4 @@
-import { normalizePhone } from './globalConfig.js';
+import { normalizePhone, properName } from './globalConfig.js';
 
 export function createMemberStore(sheetClient, botName) {
   let members = [];
@@ -28,6 +28,7 @@ export function createMemberStore(sheetClient, botName) {
   async function add(memberData) {
     const member = {
       ...memberData,
+      name: properName(memberData.name),
       // Tracker-profile adds pass status: 'NEW' (start of the call funnel). Everything
       // else defaults to ACTIVE exactly as before.
       status: memberData.status || 'ACTIVE',
@@ -59,6 +60,7 @@ export function createMemberStore(sheetClient, botName) {
     if (!skipRefresh) await refresh();
     const member = findByPhone(phone);
     if (!member) throw new Error(`Member not found: ${phone}`);
+    if ('name' in updates) updates = { ...updates, name: properName(updates.name) };
     const updated = { ...member, ...updates, lastUpdated: new Date().toISOString() };
     await sheetClient.updateRow(member.rowIndex, updated);
     if (skipRefresh) return null;
