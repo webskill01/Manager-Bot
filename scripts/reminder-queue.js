@@ -32,13 +32,23 @@ const within = (s, today, n) => { const d = daysFromToday(String(s || '').slice(
 
 // Pure: rows + set of in-group phones → [{ member, billingDate, status, was }] in send order.
 // contacted: phone → cycle (billing date) the drip already messaged them for (qr-sent.json).
-export function planQueue(rows, inGroups, { from, per = 10, today, contacted = {}, exclude = new Set() }) {
+// keepUpto: ACTIVE members at most this many days overdue on `from` (or not due yet) keep their
+//   own billing date — the drip's catch-up and normal ladder reach them cleanly.
+// maxDay: instead of `per` a day, place each queued member on the first day where their msg1,
+//   nudge and final (day 0, nudge, final) all fit under maxDay DMs, counting the kept members'
+//   own ladder messages too. Spreads the queue around the normal flow instead of on top of it.
+export function planQueue(rows, inGroups, { from, per = 10, today, contacted = {}, exclude = new Set(), keepUpto = null, maxDay = null, ladder = [0, 5, 6] }) {
   const latest = new Map();
   for (const r of rows) if (!latest.has(r.phone) || r.rowIndex > latest.get(r.phone).rowIndex) latest.set(r.phone, r);
   const tiers = [[], [], [], [], []];
+  const kept = [];
   for (const m of latest.values()) {
     // App-track members (APP_PAID_UNTIL set) are reminded by the app flow; their date is the plan's.
-    if (!inGroups.has(m.phone) || m.appPaidUntil) continue;
+    if (m.appPaidUntil) continue;
+    const due = daysFromToday(m.billingDate, from);
+    const keep = keepUpto !== null && m.status === 'ACTIVE' && due !== null && -due <= keepUpto;
+    if (!inGroups.has(m.phone)) { if (keep) kept.push(m); continue; }
+    if (keep) { kept.push(m); continue; }
     if (m.status === 'ACTIVE') {
       const ahead = (daysFromToday(m.billingDate, today) ?? -1) > 0;
       // Rows this queue added itself (ADDED_BY "queue …") never paid — their join date is just the day they were queued.
@@ -58,10 +68,32 @@ export function planQueue(rows, inGroups, { from, per = 10, today, contacted = {
   }
   const byDate = (a, b) => (parseDate(a.billingDate) || 0) - (parseDate(b.billingDate) || 0);
   const start = parseDate(from).getTime();
-  return tiers.flatMap(t => t.sort(byDate)).map((m, i) => ({
-    member: m, was: m.status, status: 'ACTIVE',
-    billingDate: formatDate(new Date(start + Math.floor(i / per) * DAY)),
-  }));
+  const order = tiers.flatMap(t => t.sort(byDate));
+  if (!maxDay) {
+    return order.map((m, i) => ({
+      member: m, was: m.status, status: 'ACTIVE',
+      billingDate: formatDate(new Date(start + Math.floor(i / per) * DAY)),
+    }));
+  }
+  // load[i] = DMs on day `from + i`. Kept members: msg1 on their date (a past date is caught
+  // up on day 0), then the nudge and final on their own date + offset.
+  const load = [];
+  const add = (i) => { if (i >= 0) load[i] = (load[i] || 0) + 1; };
+  for (const m of kept) {
+    const b = Math.round((parseDate(m.billingDate).getTime() - start) / DAY);
+    add(Math.max(0, b));
+    for (const o of ladder.slice(1)) if (b + o >= 0) add(b + o);
+  }
+  let x = 0;
+  const fits = (i) => ladder.every(o => (load[i + o] || 0) < maxDay);
+  const plan = order.map((m) => {
+    while (!fits(x)) x++;
+    for (const o of ladder) add(x + o);
+    return { member: m, was: m.status, status: 'ACTIVE', billingDate: formatDate(new Date(start + x * DAY)) };
+  });
+  plan.load = load;
+  plan.kept = kept;
+  return plan;
 }
 
 async function main() {
@@ -89,11 +121,18 @@ async function main() {
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
   const exclude = new Set([...(scan.admins || []), ...(scan.free || []), ...(scan.appGroup || []),
     ...(cfg.allowedNumbers || []).map(n => String(n).replace(/\D/g, '').slice(-10))]);
-  const plan = planQueue(rows, new Set(Object.keys(scan.phones)), { from, per, today, contacted, exclude });
+  const keepUpto = opt('keep-upto', null) === null ? null : Number(opt('keep-upto'));
+  const maxDay = Number(opt('max-day', 0)) || null;
+  const plan = planQueue(rows, new Set(Object.keys(scan.phones)), { from, per, today, contacted, exclude, keepUpto, maxDay });
 
   const count = (w) => plan.filter(p => p.was === w).length;
   console.log(`${bot}: ${plan.length} queued from ${from}, ${per}/day → last day ${plan.at(-1)?.billingDate || '-'}`);
   console.log(`  ACTIVE ${count('ACTIVE')} · NEW/CALLED ${count('NEW') + count('CALLED')} · REMOVED-still-in-groups ${count('REMOVED')} · SKIPPED ${count('SKIPPED')} · not on sheet ${count('NEW_ROW')}  (group scan ${scan.at})`);
+  if (plan.load) {
+    console.log(`  kept on their own date: ${plan.kept.length} · max ${maxDay} DMs/day`);
+    const s0 = parseDate(from).getTime();
+    console.log('  DMs per day (own-date + queue): ' + Array.from(plan.load, (n, i) => `${formatDate(new Date(s0 + i * DAY)).slice(0, 5)}:${n || 0}`).join(' '));
+  }
   for (const p of plan) console.log(`  ${p.billingDate}  ${p.member.phone}  ${p.was.padEnd(7)} was ${p.member.billingDate || '-'}  ${p.member.name}`);
   if (!apply) { console.log('\nDry run. Add --apply to write.'); return; }
 

@@ -41,3 +41,17 @@ test('reminder queue: CALLED/NEW after ACTIVE, MOVED left, unknown group members
   assert.equal(x.member.addedBy, 'queue 03-12-2026');
   assert.equal(x.status, 'ACTIVE');
 });
+
+test('keepUpto leaves own-date members alone; maxDay balances the queue around their ladder', () => {
+  const rows = [
+    { rowIndex: 2, phone: 'k', name: 'K', status: 'ACTIVE', billingDate: '04-12-2026' },   // 2 overdue → kept
+    { rowIndex: 3, phone: 'o', name: 'O', status: 'ACTIVE', billingDate: '25-11-2026' },   // 11 overdue → queued
+    { rowIndex: 4, phone: 'c', name: 'C', status: 'CALLED', billingDate: '' },
+  ];
+  const plan = planQueue(rows, new Set(['k', 'o', 'c', 'x']), { from: '06-12-2026', today: '05-12-2026', keepUpto: 4, maxDay: 2 });
+  assert.deepEqual(plan.map(p => p.member.phone), ['o', 'c', 'x']);
+  assert.equal(plan.kept.length, 1);
+  for (const n of plan.load) assert.ok((n || 0) <= 2, `a day went over the cap: ${plan.load}`);
+  // k: catch-up on day 0, nudge 09-12 (day 3), final 10-12 (day 4)
+  assert.equal(plan.load[3] >= 1 && plan.load[4] >= 1, true);
+});
