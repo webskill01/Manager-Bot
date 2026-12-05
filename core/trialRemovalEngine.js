@@ -233,7 +233,9 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
 
   async function scheduleNextDay(accumulatedRemoved) {
     const count = randomBetween(tc.batchesPerDay?.min ?? 3, tc.batchesPerDay?.max ?? 3);
-    const times = generateBatchTimes(count);
+    // Always tomorrow's window. Using what was left of today's re-booked a single batch every
+    // time the last one finished, which sent a "continuing" alert every ~25 min until 9 PM.
+    const times = generateBatchTimes(count, { tomorrow: true });
     const state = {
       active: true,
       startedAt: new Date().toISOString(),
@@ -250,10 +252,10 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
       return `  ${i + 1}. ${t}`;
     }).join('\n');
 
-    const msg = `🔄 Trial removal continuing — ${count} batches scheduled:\n${timeLabels}`;
+    const msg = `🔄 Trial removal continuing — ${times.length} batches scheduled:\n${timeLabels}`;
     try { await notify?.(msg); }
     catch (err) { log.warn(`⚠️  Next-day notify failed: ${err.message}`); }
-    log.info(`🔄 Trial removal auto-scheduled for next window — ${count} batches`);
+    log.info(`🔄 Trial removal auto-scheduled for next window — ${times.length} batches`);
   }
 
   // ── Scheduling ────────────────────────────────────────────────────────────
@@ -288,7 +290,7 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
     }
   }
 
-  function generateBatchTimes(count) {
+  function generateBatchTimes(count, { tomorrow = false } = {}) {
     const IST_OFFSET_MS  = 5.5 * 60 * 60 * 1000;   // UTC+5:30
     const WINDOW_START_H = 9 * 60 * 60 * 1000;      // 09:00 as ms since midnight
     const WINDOW_END_H   = 21 * 60 * 60 * 1000;     // 21:00 as ms since midnight
@@ -304,8 +306,8 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
     let windowStart = todayIstMidnight + WINDOW_START_H;
     let windowEnd   = todayIstMidnight + WINDOW_END_H;
 
-    // Past today's window — schedule in tomorrow's window
-    if (nowMs >= windowEnd) {
+    // Past today's window, or the caller wants the next day — use tomorrow's window
+    if (tomorrow || nowMs >= windowEnd) {
       windowStart += 24 * 60 * 60 * 1000;
       windowEnd   += 24 * 60 * 60 * 1000;
     }
@@ -374,7 +376,7 @@ export function createTrialRemovalEngine(config, log, getSock, notify, adminLids
       return `  ${i + 1}. ${t}`;
     }).join('\n');
 
-    return `✅ Trial removal started — ${count} batches today:\n${timeLabels}\n\nEach batch sends the warning (@all, first one pinned 24h) + image, then removes ${typeof tc.batchSize === 'object' ? `${tc.batchSize.min}-${tc.batchSize.max}` : tc.batchSize || 10} random members.\nSend "stop removal" to cancel.`;
+    return `✅ Trial removal started — ${times.length} batches today:\n${timeLabels}\n\nEach batch sends the warning (@all, first one pinned 24h) + image, then removes ${typeof tc.batchSize === 'object' ? `${tc.batchSize.min}-${tc.batchSize.max}` : tc.batchSize || 10} random members.\nSend "stop removal" to cancel.`;
   }
 
   function stopCommand() {

@@ -218,3 +218,33 @@ test('group admins, the bot itself and operators are never removed', async () =>
   engine.stopCommand();
   fs.rmSync(botDir, { recursive: true, force: true });
 });
+
+test('a finished day books tomorrow\'s window once, not the rest of today', async () => {
+  const DAY = 24 * 60 * 60 * 1000, IST = 5.5 * 60 * 60 * 1000;
+  const botDir = fs.mkdtempSync(path.join(os.tmpdir(), 'trial-next-'));
+  const config = makeConfig(botDir);
+  config.trial.batchSize = 1;
+  config.trial.batchesPerDay = { min: 3, max: 3 };
+  // Members that never leave, so the group is never "clear" and the cycle must continue.
+  const participants = Array.from({ length: 20 }, (_, i) => ({ id: `91800000${String(i).padStart(4, '0')}@s.whatsapp.net` }));
+  const sock = {
+    user: { id: 'me' },
+    async groupMetadata() { return { participants }; },
+    async sendMessage() {},
+    async groupParticipantsUpdate() {},
+  };
+  const notes = [];
+  const engine = createTrialRemovalEngine(config, log, () => sock, async m => { notes.push(m); });
+  writeState(botDir, [{ scheduledAt: new Date(Date.now() - 1000).toISOString(), done: false }]);
+  engine.resume();
+
+  assert.ok(await waitFor(() => notes.some(n => n.includes('continuing'))), 'no continuation notice');
+  const state = JSON.parse(fs.readFileSync(path.join(botDir, 'trial-state.json'), 'utf8'));
+  engine.stopCommand();
+  const now = Date.now();
+  const tomorrowOpen = now - ((now + IST) % DAY) + DAY + 9 * 3600e3;
+  assert.equal(state.batches.length, 3);
+  for (const b of state.batches) assert.ok(new Date(b.scheduledAt).getTime() >= tomorrowOpen, 'booked a batch today');
+  assert.match(notes.find(n => n.includes('continuing')), /3 batches/);
+  fs.rmSync(botDir, { recursive: true, force: true });
+});
